@@ -1,0 +1,3 @@
+@import "@concur/ui/globals.css";
+/* Include shared component classes in the web app's Tailwind output. */
+@source "../../../../packages/ui/src";
