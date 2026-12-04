@@ -5,4 +5,3 @@ worktree:
     - .cursor
     - .gemini
     - contexts
-    - node_modules
