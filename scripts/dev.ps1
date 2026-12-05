@@ -201,6 +201,7 @@ try {
         $env:CONCUR_DESKTOP_PORT = [string]$state.desktopPort
         $env:VITE_CONCUR_WEBSITE_URL = Get-WebsiteUrl -Name 'VITE_CONCUR_WEBSITE_URL' -EnvFile (Join-Path $root 'apps\desktop\.env.local')
         $env:VITE_CONCUR_CLOUD_URL = "http://localhost:$($state.cloudPort)"
+        $env:CONCUR_CLOUD_URL = $env:VITE_CONCUR_CLOUD_URL
         $env:VITE_CONCUR_API_URL = "$($env:VITE_CONCUR_CLOUD_URL)/api"
         $override = Join-Path $stateDir 'tauri.dev.json'
         @{ build = @{ devUrl = "http://127.0.0.1:$($state.desktopPort)" } } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $override -Encoding ASCII

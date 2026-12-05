@@ -3353,8 +3353,8 @@ Test:
 
 Before building the complete product:
 
-- Verify OpenAI integration eligibility.
-- Verify Grok Bot integration eligibility.
+- OpenAI Dot integration eligibility verified by the project owner.
+- Grok Bot integration eligibility verified by the project owner.
 - Establish a minimal remote MCP server.
 - Test tool discovery.
 - Test authenticated context retrieval.

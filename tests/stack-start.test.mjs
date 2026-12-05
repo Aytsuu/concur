@@ -32,7 +32,7 @@ function global:Get-Process { [CmdletBinding()] param([string]$Name) return [psc
 function global:Start-Process {
   [CmdletBinding()]
   param($FilePath, $ArgumentList, $WorkingDirectory, $WindowStyle, [switch]$PassThru, $RedirectStandardOutput, $RedirectStandardError)
-  $global:starts.Add([pscustomobject]@{ workingDirectory = $WorkingDirectory; website = $env:VITE_CONCUR_WEBSITE_URL; cloud = $env:VITE_CONCUR_CLOUD_URL; api = $env:VITE_CONCUR_API_URL; serverWebsite = $env:WEBSITE_URL })
+  $global:starts.Add([pscustomobject]@{ workingDirectory = $WorkingDirectory; website = $env:VITE_CONCUR_WEBSITE_URL; cloud = $env:VITE_CONCUR_CLOUD_URL; nativeCloud = $env:CONCUR_CLOUD_URL; api = $env:VITE_CONCUR_API_URL; serverWebsite = $env:WEBSITE_URL })
   if ($WorkingDirectory -like '*desktop') {
     $global:desktopStarted = $true
     Set-Content -LiteralPath $RedirectStandardError -Value 'Running target\debug\concur-desktop.exe'
@@ -73,6 +73,7 @@ Write-Output ('TESTRESULT:' + $result)
     assert.equal(result.starts[0].serverWebsite, website);
     assert.equal(result.starts[1].website, website);
     assert.equal(result.starts[1].cloud, `http://localhost:${result.state.cloudPort}`);
+    assert.equal(result.starts[1].nativeCloud, `http://localhost:${result.state.cloudPort}`);
     assert.equal(result.starts[1].api, `http://localhost:${result.state.cloudPort}/api`);
     assert.ok(result.state.cloud);
     assert.ok(result.state.desktop);
