@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import test from "node:test";
 
-const require = createRequire(resolve("apps/web/package.json"));
+const require = createRequire(resolve("apps/cloud/package.json"));
 const { MongoClient } = require("mongodb");
 const uri = process.env.MONGODB_TEST_URI;
 

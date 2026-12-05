@@ -43,24 +43,23 @@ test("worktrees with the same directory name do not share a project or ports", (
   const second = identity("C:\\worktrees\\beta\\feature");
 
   assert.notEqual(first.Project, second.Project);
-  assert.notEqual(first.WebPort, second.WebPort);
   assert.notEqual(first.MongoPort, second.MongoPort);
   assert.notEqual(first.DesktopPort, second.DesktopPort);
+  assert.notEqual(first.CloudPort, second.CloudPort);
 });
 
 test("project name and ports are usable by Compose and TCP", () => {
   const stack = identity("C:\\worktrees\\Concur App\\Feature #1");
   assert.match(stack.Project, /^[a-z0-9][a-z0-9_-]*$/);
   for (const [port, min, max] of [
-    [stack.WebPort, 20000, 25999],
     [stack.MongoPort, 30000, 35999],
     [stack.DesktopPort, 40000, 45999],
+    [stack.CloudPort, 46000, 51999],
   ]) {
     assert.ok(Number.isInteger(port), `port must be an integer: ${port}`);
     assert.ok(port >= min && port <= max, `port out of range: ${port}`);
   }
-  assert.notEqual(stack.WebPort, stack.MongoPort);
-  assert.notEqual(stack.WebPort, stack.DesktopPort);
+  assert.equal(new Set([stack.CloudPort, stack.MongoPort, stack.DesktopPort]).size, 3);
 });
 
 test("tracked-process lookup rejects a reused or invalid process ID", () => {

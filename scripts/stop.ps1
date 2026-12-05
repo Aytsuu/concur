@@ -25,7 +25,7 @@ try {
     if (Test-Path -LiteralPath $stateFile) {
         $state = Get-Content -Raw -LiteralPath $stateFile | ConvertFrom-Json
         if ($state.project -ne $identity.Project) { throw 'The saved stack state belongs to another worktree; refusing to stop its processes.' }
-        foreach ($name in @('desktop', 'web')) {
+        foreach ($name in @('desktop', 'cloud')) {
             if (-not $state.PSObject.Properties[$name] -or -not $state.$name) {
                 Write-Host "The $name process is not running."
                 continue
@@ -41,7 +41,7 @@ try {
         }
         if ($state.mongoPort) { $env:MONGODB_PORT = [string]$state.mongoPort }
     } else {
-        Write-Host 'No tracked web server is running for this worktree.'
+        Write-Host 'No tracked application processes are running for this worktree.'
         $env:MONGODB_PORT = [string]$identity.MongoPort
     }
 

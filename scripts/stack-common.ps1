@@ -11,9 +11,9 @@ function Get-StackIdentity {
     $suffix = ([BitConverter]::ToString($hash[0..5]) -replace '-', '').ToLowerInvariant()
     [pscustomobject]@{
         Project = "concur-$suffix"
-        WebPort = 20000 + ([BitConverter]::ToUInt32($hash, 6) % 6000)
         MongoPort = 30000 + ([BitConverter]::ToUInt32($hash, 10) % 6000)
         DesktopPort = 40000 + ([BitConverter]::ToUInt32($hash, 14) % 6000)
+        CloudPort = 46000 + ([BitConverter]::ToUInt32($hash, 18) % 6000)
     }
 }
 

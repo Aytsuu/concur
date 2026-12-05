@@ -5,7 +5,7 @@ $identity = Get-StackIdentity -Root $root
 $stateDir = Join-Path $root '.stack'
 $stateFile = Join-Path $stateDir 'stack.json'
 $composeFile = Join-Path $root 'compose.yaml'
-$startedWeb = $false
+$startedCloud = $false
 $startedDesktop = $false
 Set-Location -LiteralPath $root
 
@@ -52,12 +52,47 @@ function Save-StackState {
     $state | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $stateFile -Encoding UTF8
 }
 
+function Get-WebsiteUrl {
+    param([string]$Name, [string]$EnvFile)
+    $value = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    if ($value) { return $value }
+    if (Test-Path -LiteralPath $EnvFile) {
+        $line = Select-String -LiteralPath $EnvFile -Pattern "^\s*$Name\s*=\s*(.*?)\s*$" | Select-Object -First 1
+        if ($line) {
+            $value = $line.Matches[0].Groups[1].Value.Trim().Trim('"').Trim("'")
+            if ($value) { return $value }
+        }
+    }
+    return 'http://localhost:3000'
+}
+
+# Cloud-only configuration must not be inherited by either public frontend.
+function Start-FrontendProcess {
+    param([hashtable]$Parameters)
+    $saved = @{}
+    $names = @('MONGODB_URI', 'MONGODB_DATABASE', 'BETTER_AUTH_SECRET', 'BETTER_AUTH_URL',
+        'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CREDENTIAL_ENCRYPTION_KEY',
+        'INNGEST_EVENT_KEY', 'INNGEST_SIGNING_KEY', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY')
+    try {
+        foreach ($name in $names) {
+            $value = [Environment]::GetEnvironmentVariable($name, 'Process')
+            if ($null -ne $value) {
+                $saved[$name] = $value
+                [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+            }
+        }
+        Start-Process @Parameters
+    } finally {
+        foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }
+    }
+}
+
 try {
     foreach ($command in @('docker', 'node.exe')) {
         if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "$command is required but was not found on PATH." }
     }
-    $next = Join-Path $root 'apps\web\node_modules\next\dist\bin\next'
-    if (-not (Test-Path -LiteralPath $next)) { throw 'Next.js is not installed. Run pnpm install first.' }
+    $cloudNext = Join-Path $root 'apps\cloud\node_modules\next\dist\bin\next'
+    if (-not (Test-Path -LiteralPath $cloudNext)) { throw 'Cloud dependencies are missing. Run pnpm install first.' }
     $tauri = Join-Path $root 'apps\desktop\node_modules\@tauri-apps\cli\tauri.js'
     if (-not (Test-Path -LiteralPath $tauri)) { throw 'The Tauri CLI is not installed. Run pnpm install first.' }
     if (-not (Get-Command cargo.exe -ErrorAction SilentlyContinue)) {
@@ -66,14 +101,14 @@ try {
         $env:PATH = "$cargoBin;$env:PATH"
     }
     New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
-    $state = [ordered]@{ project = $identity.Project; webPort = [int]$identity.WebPort; mongoPort = [int]$identity.MongoPort; desktopPort = [int]$identity.DesktopPort; web = $null; desktop = $null }
+    $state = [ordered]@{ project = $identity.Project; cloudPort = [int]$identity.CloudPort; mongoPort = [int]$identity.MongoPort; desktopPort = [int]$identity.DesktopPort; cloud = $null; desktop = $null }
     if (Test-Path -LiteralPath $stateFile) {
         $old = Get-Content -Raw -LiteralPath $stateFile | ConvertFrom-Json
         if ($old.project -ne $identity.Project) { throw 'The saved stack state belongs to another worktree; inspect .stack/stack.json.' }
-        if ($old.webPort) { $state.webPort = [int]$old.webPort }
+        if ($old.cloudPort) { $state.cloudPort = [int]$old.cloudPort }
         if ($old.mongoPort) { $state.mongoPort = [int]$old.mongoPort }
         if ($old.desktopPort) { $state.desktopPort = [int]$old.desktopPort }
-        if ($old.web) { $state.web = $old.web }
+        if ($old.cloud) { $state.cloud = $old.cloud }
         if ($old.desktop) { $state.desktop = $old.desktop }
     }
 
@@ -99,17 +134,17 @@ try {
     }
     $env:MONGODB_PORT = [string]$state.mongoPort
 
-    $webProcess = if ($state.web) { Get-TrackedProcess -Record $state.web } else { $null }
+    $cloudProcess = if ($state.cloud) { Get-TrackedProcess -Record $state.cloud } else { $null }
     $desktopProcess = if ($state.desktop) { Get-TrackedProcess -Record $state.desktop } else { $null }
-    if ($webProcess -and $state.mongoPort -ne $previousMongoPort) {
-        throw 'MongoDB port changed while this worktree web server is running. Run make stack stop, then make stack run.'
+    if ($cloudProcess -and ($state.mongoPort -ne $previousMongoPort -or [int]$state.cloud.mongoPort -ne $state.mongoPort)) {
+        throw 'MongoDB port changed while this worktree cloud server is running. Run make stack stop, then make stack run.'
     }
-    if (-not $webProcess) {
-        $state.web = $null
-        $state.webPort = Find-FreePort -Preferred $state.webPort -Start 20000 -End 25999
+    if (-not $cloudProcess) {
+        $state.cloud = $null
+        $state.cloudPort = Find-FreePort -Preferred $state.cloudPort -Start 46000 -End 51999
     }
-    if ($desktopProcess -and $state.desktop.webPort -ne $state.webPort) {
-        throw 'The web port changed while this worktree desktop app is running. Run make stack stop, then make stack run.'
+    if ($desktopProcess -and [int]$state.desktop.cloudPort -ne $state.cloudPort) {
+        throw 'The cloud port changed while this worktree desktop app is running. Run make stack stop, then make stack run.'
     }
     if (-not $desktopProcess) {
         $state.desktop = $null
@@ -129,44 +164,52 @@ try {
         Start-Sleep -Seconds 2
     } while ($true)
 
-    $env:MONGODB_URI = "mongodb://127.0.0.1:$($state.mongoPort)/?replicaSet=rs0&directConnection=true"
-    if (-not $env:MONGODB_DATABASE) {
-        $envFile = Join-Path $root 'apps\web\.env.local'
+    if (-not $cloudProcess) {
+        $env:MONGODB_URI = "mongodb://127.0.0.1:$($state.mongoPort)/?replicaSet=rs0&directConnection=true"
+        if (-not $env:MONGODB_DATABASE) {
+        $envFile = Join-Path $root 'apps\cloud\.env.local'
         if (Test-Path -LiteralPath $envFile) {
             $line = Select-String -LiteralPath $envFile -Pattern '^\s*MONGODB_DATABASE\s*=\s*([^#\r\n]+)' | Select-Object -First 1
             if ($line) { $env:MONGODB_DATABASE = $line.Matches[0].Groups[1].Value.Trim().Trim('"').Trim("'") }
         }
         if (-not $env:MONGODB_DATABASE) { $env:MONGODB_DATABASE = 'concur' }
-    }
-    $env:BETTER_AUTH_URL = "http://localhost:$($state.webPort)"
-    if (-not $webProcess) {
-        Write-Host "Starting web dev server on port $($state.webPort)..."
+        }
+        $env:BETTER_AUTH_URL = "http://localhost:$($state.cloudPort)"
+        $env:APP_URL = $env:BETTER_AUTH_URL
+        $env:WEBSITE_URL = Get-WebsiteUrl -Name 'WEBSITE_URL' -EnvFile (Join-Path $root 'apps\cloud\.env.local')
+        Write-Host "Starting cloud server on port $($state.cloudPort)..."
         $node = (Get-Command node.exe).Source
-        $webProcess = Start-Process -FilePath $node -ArgumentList @("`"$next`"", 'dev', '--hostname', '127.0.0.1', '--port', "$($state.webPort)") -WorkingDirectory (Join-Path $root 'apps\web') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateDir 'web.log') -RedirectStandardError (Join-Path $stateDir 'web-error.log')
-        $state.web = [ordered]@{ pid = $webProcess.Id; startTicks = $webProcess.StartTime.ToUniversalTime().Ticks }
-        $startedWeb = $true
+        $cloudProcess = Start-Process -FilePath $node -ArgumentList @("`"$cloudNext`"", 'dev', '--hostname', '127.0.0.1', '--port', "$($state.cloudPort)") -WorkingDirectory (Join-Path $root 'apps\cloud') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateDir 'cloud.log') -RedirectStandardError (Join-Path $stateDir 'cloud-error.log')
+        $state.cloud = [ordered]@{ pid = $cloudProcess.Id; startTicks = $cloudProcess.StartTime.ToUniversalTime().Ticks; mongoPort = $state.mongoPort }
+        $startedCloud = $true
         Save-StackState
-    } else { Write-Host 'The recorded web dev server is already running.' }
+    } else { Write-Host 'The recorded cloud dev server is already running.' }
 
     $deadline = (Get-Date).AddSeconds(180)
     do {
-        if (-not (Get-TrackedProcess -Record $state.web)) { throw 'The web server exited. Check .stack/web-error.log and .stack/web.log.' }
+        if (-not (Get-TrackedProcess -Record $state.cloud)) { throw 'The cloud server exited. Check .stack/cloud-error.log and .stack/cloud.log.' }
         try {
-            $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$($state.webPort)/" -TimeoutSec 3
+            $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$($state.cloudPort)/api/health" -TimeoutSec 3
             if ($response.StatusCode -eq 200) { break }
         } catch { }
-        if ((Get-Date) -ge $deadline) { throw 'The web server did not become ready. Check .stack/web-error.log and .stack/web.log.' }
+        if ((Get-Date) -ge $deadline) { throw 'The cloud server did not become ready. Check .stack/cloud-error.log and .stack/cloud.log.' }
         Start-Sleep -Seconds 1
     } while ($true)
+
     if (-not $desktopProcess) {
         Write-Host "Starting the desktop app (Vite port $($state.desktopPort))..."
         $env:CONCUR_DESKTOP_PORT = [string]$state.desktopPort
-        $env:VITE_CONCUR_WEB_URL = "http://localhost:$($state.webPort)"
-        $env:VITE_CONCUR_API_URL = "$($env:VITE_CONCUR_WEB_URL)/api"
+        $env:VITE_CONCUR_WEBSITE_URL = Get-WebsiteUrl -Name 'VITE_CONCUR_WEBSITE_URL' -EnvFile (Join-Path $root 'apps\desktop\.env.local')
+        $env:VITE_CONCUR_CLOUD_URL = "http://localhost:$($state.cloudPort)"
+        $env:VITE_CONCUR_API_URL = "$($env:VITE_CONCUR_CLOUD_URL)/api"
         $override = Join-Path $stateDir 'tauri.dev.json'
         @{ build = @{ devUrl = "http://127.0.0.1:$($state.desktopPort)" } } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $override -Encoding ASCII
-        $desktopProcess = Start-Process -FilePath (Get-Command node.exe).Source -ArgumentList @("`"$tauri`"", 'dev', '--config', "`"$override`"") -WorkingDirectory (Join-Path $root 'apps\desktop') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateDir 'desktop.log') -RedirectStandardError (Join-Path $stateDir 'desktop-error.log')
-        $state.desktop = [ordered]@{ pid = $desktopProcess.Id; startTicks = $desktopProcess.StartTime.ToUniversalTime().Ticks; webPort = $state.webPort }
+        $desktopProcess = Start-FrontendProcess -Parameters @{
+            FilePath = (Get-Command node.exe).Source; ArgumentList = @("`"$tauri`"", 'dev', '--config', "`"$override`"")
+            WorkingDirectory = (Join-Path $root 'apps\desktop'); WindowStyle = 'Hidden'; PassThru = $true
+            RedirectStandardOutput = (Join-Path $stateDir 'desktop.log'); RedirectStandardError = (Join-Path $stateDir 'desktop-error.log')
+        }
+        $state.desktop = [ordered]@{ pid = $desktopProcess.Id; startTicks = $desktopProcess.StartTime.ToUniversalTime().Ticks; cloudPort = $state.cloudPort }
         $startedDesktop = $true
         Save-StackState
     } else { Write-Host 'The recorded desktop dev process is already running.' }
@@ -183,7 +226,7 @@ try {
         if ((Get-Date) -ge $deadline) { throw 'The desktop app did not start. Check .stack/desktop-error.log and .stack/desktop.log.' }
         Start-Sleep -Seconds 1
     } while ($true)
-    Write-Host "Web: http://localhost:$($state.webPort)"
+    Write-Host "Cloud: http://localhost:$($state.cloudPort)"
     Write-Host "MongoDB: 127.0.0.1:$($state.mongoPort) (project $($identity.Project))"
     Write-Host "Desktop app started (frontend port $($state.desktopPort))."
 } catch {
@@ -199,16 +242,16 @@ try {
             Save-StackState
         } catch { Write-Warning "Desktop cleanup failed; run make stack stop. $($_.Exception.Message)" }
     }
-    if ($startedWeb -and $state.web) {
+    if ($startedCloud -and $state.cloud) {
         try {
-            $process = Get-TrackedProcess -Record $state.web
+            $process = Get-TrackedProcess -Record $state.cloud
             if ($process) {
                 & taskkill.exe /PID $process.Id /T /F | Out-Null
-                if ($LASTEXITCODE -ne 0) { throw 'Failed to stop the newly started web server.' }
+                if ($LASTEXITCODE -ne 0) { throw 'Failed to stop the newly started cloud server.' }
             }
-            $state.web = $null
+            $state.cloud = $null
             Save-StackState
-        } catch { Write-Warning "Web server cleanup failed; run make stack stop. $($_.Exception.Message)" }
+        } catch { Write-Warning "Cloud server cleanup failed; run make stack stop. $($_.Exception.Message)" }
     }
     Write-Error $failure
     exit 1

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # Stack tests exercise Windows PowerShell and Tauri targets Windows.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Test
+        run: pnpm test
+      - name: Build static website
+        env:
+          BETTER_AUTH_SECRET: concur-static-export-canary-not-a-credential
+        run: pnpm build:web
+      - name: Verify static export boundaries
+        shell: pwsh
+        run: |
+          $env:WEB_EXPORT_TEST_DIR = 'apps/web/out'
+          $env:STATIC_TEST_SECRET = 'concur-static-export-canary-not-a-credential'
+          node --test tests/apps.integration.test.mjs
+      - name: Build cloud backend
+        run: pnpm build:cloud
+      - name: Build desktop frontend
+        run: pnpm --filter @concur/desktop build
+      - name: Check native desktop
+        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml --locked

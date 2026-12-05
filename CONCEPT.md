@@ -1,1973 +1,1753 @@
-# Concur — Product Concept & Technical Architecture
+# Concur
 
-> Multiple AI assistants. One shared understanding of you.
+> Multiple AI assistants. One shared context. One workspace.
 
----
-
-# 1. Overview
-
-Concur is a desktop-first, cloud-connected personal AI workspace designed to connect independently developed AI assistants, allowing them to communicate, share context, delegate responsibilities, and collaborate toward common user-defined goals.
-
-Instead of developing another AI assistant or requiring users to pay for additional LLM inference services, Concur introduces a Bring Your Own Agent (BYOA) approach, where users connect the AI assistants and subscriptions they already have through supported provider integrations.
-
-Concur acts as a centralized communication, context management, and orchestration layer, while connected AI assistants perform reasoning and task execution using their respective infrastructures.
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
-flowchart TD
-    USER["User"]
-
-    CONCUR["Concur<br/>Unified Personal AI Workspace"]
-
-    DOT["OpenAI Dot"]
-    GROK["Grok Bot"]
-    OPENBOT["Open Bot"]
-    OTHER["Other Compatible Bots"]
-
-    USER <--> CONCUR
-
-    CONCUR <--> DOT
-    CONCUR <--> GROK
-    CONCUR <--> OPENBOT
-    CONCUR <--> OTHER
-
-    style CONCUR fill:#18181b,color:#e4e4e7,stroke:#71717a
-```
-
-Concur aims to make cross-platform AI collaboration accessible to everyday users, regardless of their technical background.
-
-The ecosystem consists of three logical components:
-
-- **Concur Website:** Public-facing product website, downloads, documentation, and authentication.
-- **Concur Desktop:** Native desktop application for everyday assistant interaction.
-- **Concur Cloud:** Centralized serverless infrastructure for memory, communication, and orchestration.
-
-Concur Website and Concur Cloud coexist within a single Next.js application, while Concur Desktop is independently packaged using Tauri.
+**Architecture:** Serverless Modular Monolith  
+**Platform:** Desktop-first Application  
+**Repository:** Monorepo  
+**Status:** Concept / Planning
 
 ---
 
-# 2. Problem Statement
+## 1. Overview
 
-As AI assistants become increasingly capable and autonomous, users may subscribe to multiple AI services for different purposes.
+Concur is a desktop-first AI interoperability platform designed to connect multiple compatible AI assistants into a unified workspace.
 
-However, these assistants typically operate within isolated ecosystems, resulting in fragmented experiences.
+It enables users to leverage different AI assistants, agents, and compatible AI services without repeatedly transferring conversations, instructions, files, or contextual information between platforms.
 
-## 2.1 Context Fragmentation
+Rather than replacing existing AI assistants, Concur serves as a centralized coordination, context-sharing, memory, and orchestration layer.
 
-Each AI assistant maintains its own understanding of the user, including preferences, goals, projects, and conversation history.
+Users can connect their supported AI services and allow them to collaborate through authorized integrations.
 
-Users repeatedly provide similar information when switching between AI platforms.
+Concur is designed for everyday users, students, professionals, creators, researchers, and developers.
 
-## 2.2 Subscription Underutilization
+The platform follows a Bring Your Own Agent (BYOA) approach.
 
-Users may pay for multiple AI subscriptions without fully utilizing each assistant's capabilities.
+Concur consists of three independent applications:
 
-These subscriptions operate independently rather than complementing one another.
+- A public-facing static marketing website.
+- A native desktop application.
+- A serverless cloud backend.
 
-## 2.3 Assistant Isolation
+The desktop application is the primary interface for all product functionality.
 
-AI assistants from different providers cannot necessarily communicate, delegate tasks, exchange findings, or build upon each other's work through a common interface.
-
-## 2.4 Vendor Lock-in
-
-User knowledge, preferences, and historical context can become dependent on a particular AI provider.
-
-Moving to another provider may result in the loss of accumulated context and personalization.
-
-## 2.5 Fragmented User Experience
-
-Users must navigate between multiple applications, interfaces, and conversation histories to accomplish related tasks.
-
-This creates unnecessary friction, particularly for non-technical users who simply want their AI assistants to help accomplish everyday activities.
-
----
-
-# 3. Proposed Solution
-
-Concur addresses these problems by providing a centralized workspace where connected AI assistants can:
-
-- Access authorized shared context.
-- Communicate with other assistants.
-- Delegate tasks and responsibilities.
-- Collaborate toward shared goals.
-- Exchange findings and generated artifacts.
-- Maintain project continuity.
-- Remember user preferences.
-- Request human approval.
-- Report task progress and completion.
-- Provide independent second opinions.
+### 1.1 Concept Diagram
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+flowchart TD
+    U["User"]
 
-flowchart LR
-    subgraph BEFORE["Traditional AI Experience"]
-        U1["User"]
-        A1["Assistant A"]
-        A2["Assistant B"]
-        A3["Assistant C"]
+    U --> C["Concur Desktop"]
 
-        U1 <--> A1
-        U1 <--> A2
-        U1 <--> A3
-    end
+    C <--> H["Concur Cloud"]
 
-    subgraph AFTER["Concur Experience"]
-        U2["User"]
-        C["Concur"]
-        B1["Assistant A"]
-        B2["Assistant B"]
-        B3["Assistant C"]
+    H <--> O["OpenAI Dot"]
+    H <--> G["Grok Bot"]
+    H <--> B["Open Bot"]
+    H <--> A["Other Compatible Assistants"]
 
-        U2 <--> C
-        C <--> B1
-        C <--> B2
-        C <--> B3
-    end
+    H <--> M["Shared Context and Memory"]
+    H <--> T["Task Orchestration"]
 
-    style C fill:#18181b,color:#e4e4e7,stroke:#71717a
+    classDef central fill:#3f3f46,stroke:#71717a,color:#fafafa
+    class C,H central
 ```
 
-Concur does not aim to replace existing AI assistants.
+Assistant integrations are subject to provider capabilities,
+authorization, subscription eligibility, and supported APIs or
+protocols.
 
-Instead, it provides the infrastructure necessary for compatible assistants to work together.
+The diagram represents the intended interoperability model,
+not a guarantee that every listed assistant currently supports
+all Concur features.
 
 ---
 
-# 4. Product Positioning
+## 2. Vision
 
-| Category | Description |
+To create a unified AI workspace where multiple assistants can
+collaborate while maintaining shared context, memory, and user
+intent.
+
+Concur should make using several AI assistants feel like using
+one coordinated workspace rather than several disconnected
+applications.
+
+---
+
+## 3. Mission
+
+- Eliminate repetitive context sharing.
+- Reduce switching between AI applications.
+- Enable authorized cross-assistant collaboration.
+- Centralize conversations, tasks, and memory.
+- Make AI interoperability accessible to non-technical users.
+- Preserve user control over information and permissions.
+- Complement existing AI services rather than replace them.
+
+---
+
+## 4. Target Audience
+
+| Audience | Use Case |
 |---|---|
-| Product Name | Concur |
-| Product Category | Unified Personal AI Workspace |
-| Application Type | Desktop-first, cloud-connected application |
-| Business Model | Bring Your Own Agent (BYOA) |
-| Primary Audience | Individuals using AI assistants for everyday activities |
-| Core Value Proposition | Centralized context and cross-platform AI collaboration |
-| Primary Differentiator | Portable, user-controlled shared memory |
-| Desktop Framework | Tauri 2 |
-| Desktop Frontend | React + Vite + TypeScript |
-| Public Website | Next.js + React |
-| Cloud Backend | Next.js Route Handlers |
-| Backend Deployment | Serverless |
-| Backend Architecture | Modular Monolith |
-| Repository Architecture | Monorepo |
-| Communication | MCP and provider-supported events |
+| Everyday users | Personal assistance and daily productivity |
+| Students | Research, studying, and organizing information |
+| Professionals | Planning, writing, and knowledge management |
+| Content creators | Brainstorming and content production |
+| Researchers | Comparing perspectives and reviewing findings |
+| Developers | Coding, debugging, and technical workflows |
+| Freelancers | Managing projects and client-related tasks |
+| AI power users | Coordinating multiple compatible assistants |
 
-## 4.1 Mission
-
-Make AI collaboration accessible, seamless, and useful in everyday life.
-
-## 4.2 Vision
-
-Become a provider-independent personal AI workspace where users can manage their AI assistants, preserve their context, and accomplish tasks collaboratively regardless of which AI providers they use.
-
-## 4.3 Product Principles
-
-- Consumer-first design.
-- Minimal technical configuration.
-- Desktop-first experience.
-- Vendor-independent context.
-- User-controlled data sharing.
-- Transparent AI collaboration.
-- Human oversight.
-- Modular and extensible integrations.
-- Responsible autonomous execution.
-- Privacy by default.
-
-## 4.4 Product Philosophy
-
-Concur should not feel like a developer tool, automation builder, or enterprise orchestration dashboard.
-
-It should feel like a personal workspace where multiple AI assistants already know the user and work together.
-
-Users should not need to understand MCP, webhooks, event subscriptions, task routing, or durable execution.
-
-These technical concepts should remain behind the application's interface.
+Concur should remain approachable even for users who have no
+knowledge of APIs, MCP, webhooks, or AI agents.
 
 ---
 
-# 5. Target Market
+## 5. Problem Statement
 
-Concur is not exclusively designed for developers.
+Users increasingly subscribe to or interact with several AI
+platforms.
 
-The platform targets individuals who use AI assistants for personal, academic, and professional activities.
+However, these platforms frequently operate independently.
 
-| Target Audience | Potential Use Cases |
-|---|---|
-| Students | Learning, research, study schedules, assignments |
-| Working Professionals | Daily planning, meetings, productivity |
-| Freelancers | Client management, research, deliverables |
-| Entrepreneurs | Business planning, analysis, operations |
-| Families | Household organization, appointments, reminders |
-| Developers | Software development, code review, technical research |
-| AI Enthusiasts | Maximizing multiple AI subscriptions |
-| General Consumers | Shopping, travel planning, personal organization |
+Common problems include:
 
-The initial target market consists of individuals who already use or subscribe to multiple compatible AI assistants.
+- Conversations are fragmented across applications.
+- Users repeatedly explain the same background information.
+- Context must be copied manually between assistants.
+- Assistants cannot automatically access each other's results.
+- Users struggle to remember which assistant handled a task.
+- Long-running tasks are difficult to coordinate.
+- Existing integration tools often target developers.
+- Users have limited control over cross-platform memory.
 
----
-
-# 6. Core Product Experiences
-
-Concur's consumer experience revolves around three fundamental capabilities.
-
-## 6.1 Talk
-
-Communicate with connected assistants through a unified conversation interface.
-
-Users may interact with one assistant, multiple assistants, or allow Concur to select an appropriate assistant.
-
-## 6.2 Remember
-
-Maintain a shared, portable, user-controlled memory containing relevant personal knowledge, preferences, goals, and historical context.
-
-## 6.3 Collaborate
-
-Allow connected assistants to communicate, divide responsibilities, exchange findings, and accomplish tasks collaboratively.
+Concur addresses these problems through a shared coordination
+and context-management layer.
 
 ---
 
-# 7. Core Product Features
+## 6. Proposed Solution
 
-## 7.1 Unified Conversations
+Concur provides a unified desktop workspace where users can:
 
-Users can communicate with connected AI assistants through a centralized interface, subject to each provider's supported communication capabilities.
+- Connect compatible AI assistants.
+- Create shared conversations.
+- Maintain reusable context.
+- Store and manage personal or project memory.
+- Delegate tasks between assistants.
+- Review assistant-generated results.
+- Approve sensitive actions.
+- Receive centralized notifications.
+- Organize AI activity within workspaces.
 
-### Conversation Modes
+Concur does not require users to understand the underlying
+integration technologies.
 
-| Mode | Description |
-|---|---|
-| Individual | Communicate with a specific assistant |
-| Automatic | Concur selects a suitable assistant |
-| Collaborative | Multiple assistants participate in a task |
-| Second Opinion | Another assistant independently evaluates an existing response |
+Technical complexity is handled by the platform.
 
-Assistant responses may be asynchronous rather than conventional real-time token streams, depending on provider capabilities.
+---
 
-## 7.2 Connected Assistants
+## 7. Product Principles
 
-Users can connect, configure, monitor, and disconnect AI assistants.
+### 7.1 User First
 
-Each assistant has a configurable profile containing:
+Users should be able to connect and interact with assistants
+through simple, understandable workflows.
 
-- Display name
-- Provider
-- Connection status
-- Capabilities
-- Responsibilities
-- Authorized context
-- Execution permissions
-- Communication methods
-- Usage restrictions
-- Connection health
+### 7.2 Desktop First
 
-## 7.3 Shared Memory
+The desktop application is the primary product experience.
 
-A centralized context repository that allows authorized assistants to retrieve and contribute relevant user knowledge.
+### 7.3 Context First
 
-Shared memory must remain:
+Context should remain accessible and reusable independently
+of individual assistant conversations.
 
-- Editable
-- Exportable
-- Versioned
-- Portable
-- Discoverable
-- Permission-controlled
-- User-owned
+### 7.4 Provider Agnostic
 
-## 7.4 Assistant Collaboration
+Concur should not be tightly coupled to one AI provider.
 
-Connected assistants can:
+### 7.5 Privacy by Design
 
-- Exchange messages.
+Users should control what information assistants can access.
+
+### 7.6 Human in Control
+
+Sensitive or consequential assistant actions should require
+explicit authorization.
+
+### 7.7 Progressive Complexity
+
+Basic functionality should remain simple, while advanced
+configuration is available when needed.
+
+### 7.8 Integration Through Supported Interfaces
+
+Concur should use documented, authorized integration methods
+instead of relying on unofficial account scraping or
+unsupported automation.
+
+---
+
+## 8. Core Features
+
+### 8.1 Unified Assistant Workspace
+
+Users can manage connected assistants from a single interface.
+
+Features:
+
+- Connect or disconnect assistants.
+- View assistant availability.
+- Manage assistant permissions.
+- Inspect supported capabilities.
+- Configure preferred assistants.
+- Monitor assistant activity.
+
+### 8.2 Shared Conversations
+
+A centralized conversation experience that allows users to
+interact with supported assistants.
+
+Users can:
+
+- Start conversations.
+- Select an assistant.
+- Reference another assistant's response.
+- Share conversation context.
+- Switch between compatible assistants.
+- Request multiple perspectives.
+
+Native conversation support depends on the provider's
+available integration capabilities.
+
+### 8.3 Shared Context
+
+Concur maintains structured context that can be selectively
+shared between assistants.
+
+Context may include:
+
+- Conversation history.
+- User preferences.
+- Project descriptions.
+- Instructions.
+- File references.
+- Task results.
+- Relevant memories.
+- Workspace information.
+
+### 8.4 Centralized Memory
+
+Users can retain useful information across conversations and
+compatible assistants.
+
+Memory categories:
+
+- Personal preferences.
+- Frequently used instructions.
+- Project knowledge.
+- Important facts.
+- Saved conversation summaries.
+- Previous task results.
+
+Users can inspect, edit, delete, and control memory access.
+
+### 8.5 Cross-Assistant Task Delegation
+
+Compatible assistants can request help from other assistants
+through Concur.
+
+Example:
+
+1. A user asks OpenAI Dot to research a topic.
+2. Dot requests assistance from Grok Bot.
+3. Concur creates and tracks a delegated task.
+4. Grok Bot retrieves authorized context.
+5. Grok Bot completes the task.
+6. Concur stores the result.
+7. Dot receives or retrieves the result.
+8. The user reviews the final response.
+
+### 8.6 Task Management
+
+Users can view:
+
+- Pending tasks.
+- Running tasks.
+- Completed tasks.
+- Failed tasks.
+- Tasks awaiting approval.
+- Assigned assistants.
+- Task results.
+
+### 8.7 Activity Center
+
+A centralized history of significant actions, including:
+
+- Assistant connections.
+- Context updates.
+- Memory changes.
+- Task delegation.
+- Task completion.
+- Permission requests.
+- Integration failures.
+
+### 8.8 Notifications
+
+Users receive notifications for:
+
+- Completed tasks.
+- Failed tasks.
+- Required approvals.
+- Disconnected assistants.
+- Important workspace activity.
+
+Notifications are stored in the cloud and displayed through
+the desktop application.
+
+Native desktop notifications are delivered when the desktop
+application is running and the operating system permits them.
+
+### 8.9 Permission Management
+
+Users decide which assistants can:
+
+- Read shared context.
+- Search memory.
+- Update memory.
+- Access files.
 - Delegate tasks.
-- Request information.
-- Share findings.
-- Return completed work.
-- Request clarification.
-- Evaluate another assistant's output.
+- Communicate with another assistant.
+- Perform external actions.
 
-## 7.5 Task Management
+### 8.10 Workspaces
 
-Users can monitor:
+Users can organize information into separate workspaces.
 
-- Pending tasks
-- Active tasks
-- Completed tasks
-- Failed tasks
-- Scheduled tasks
-- Assigned assistants
-- Task dependencies
-- Task results
-- Pending approvals
+Example workspaces:
 
-## 7.6 Activity Center
+- Personal.
+- School.
+- Work.
+- Research.
+- Software development.
+- Creative projects.
 
-A transparent history of assistant activities, including:
-
-- Messages exchanged.
-- Context accessed.
-- Context updated.
-- Tasks delegated.
-- Tasks completed.
-- Execution failures.
-- Approval requests.
-- Provider connection changes.
-
-## 7.7 Human Approvals
-
-Users can authorize sensitive or consequential actions before execution.
-
-Concur must respect both its own permissions and the connected provider's approval requirements.
-
-## 7.8 Notifications
-
-Users receive updates when:
-
-- Tasks are completed.
-- Assistants require clarification.
-- Approval is required.
-- Tasks fail.
-- Scheduled workflows finish.
-- Connected assistants encounter problems.
-
-Native desktop notifications can be delivered while the application is running, including in the system tray.
-
-When the application is fully closed, notifications remain available in the cloud and can be retrieved during the next session.
-
-Additional notification channels may be introduced later.
+Context and permissions are isolated by workspace.
 
 ---
 
-# 8. Consumer Experience
+## 9. Public-Facing Website
 
-## 8.1 Desktop Navigation
+The public website introduces Concur and distributes the desktop
+application.
 
-```text
-Concur
-├── Home
-├── Chat
-├── Tasks
-├── Memory
-├── Assistants
-├── Activity
-└── Settings
-```
+It is a standalone, static marketing website built with
+Next.js.
 
-## 8.2 Consumer-Friendly Terminology
+The website is not the Concur application itself.
 
-| Technical Terminology | Consumer-Facing Terminology |
-|---|---|
-| Agents | Assistants |
-| Context Repository | Memory |
-| Orchestration | Collaboration |
-| Event Dispatcher | Background Activity |
-| Execution Pipeline | Tasks |
-| Provider Adapter | Connection |
-| MCP Configuration | Connect Assistant |
-| Permission Scopes | Sharing Preferences |
-
-## 8.3 User Journey
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
-flowchart TD
-    A["Discover Concur Website"]
-    B["Learn About Concur"]
-    C["Download Desktop Application"]
-    D["Install and Launch"]
-    E["Create Account or Sign In"]
-    F["Connect AI Assistants"]
-    G["Configure Sharing Preferences"]
-    H["Optionally Add Personal Context"]
-    I["Start Using Concur"]
-
-    A --> B --> C --> D --> E --> F --> G --> H --> I
-```
-
-Where providers require manual connector or routine configuration, Concur should provide guided onboarding.
-
-Users should not be required to understand API keys, JSON payloads, MCP endpoints, or webhook configuration unless unavoidable due to provider restrictions.
-
-## 8.4 Everyday Use Cases
-
-### Daily Planning
-
-One assistant retrieves the user's schedule while another researches and prepares relevant information for the day.
-
-### Shopping
-
-Multiple assistants independently research products, compare findings, and provide a consolidated recommendation.
-
-### Travel Planning
-
-One assistant researches destinations while another prepares an itinerary and organizes travel requirements.
-
-### Learning
-
-One assistant teaches a topic while another prepares exercises and reviews the user's understanding.
-
-### Career Development
-
-Assistants collaborate on job research, application preparation, and interview practice.
-
-### Personal Organization
-
-Assistants help organize reminders, appointments, household responsibilities, and personal goals.
-
----
-
-# 9. Concur Website
-
-Concur Website is the public-facing application responsible for introducing the product, explaining its value proposition, and distributing the desktop application.
-
-The website is built using Next.js, React, TypeScript, Tailwind CSS, and Shadcn UI.
-
-It shares the same Next.js application and Vercel deployment as Concur Cloud.
-
-## 9.1 Website Responsibilities
+### 9.1 Responsibilities
 
 - Product introduction.
-- Feature demonstrations.
-- Supported assistant integrations.
-- Desktop application downloads.
-- Pricing and subscription information.
+- Feature presentation.
+- Supported integration information.
+- Download links.
+- Installation instructions.
 - Documentation.
-- Release history.
+- Changelog.
+- Pricing information.
 - Frequently asked questions.
-- Account registration and authentication.
 - Privacy policy.
-- Terms and conditions.
-- Desktop authentication callbacks.
+- Terms of service.
+- Support information.
 
-## 9.2 Website Navigation
+### 9.2 Excluded Responsibilities
 
-```text
-Concur Website
-├── Home
-├── Features
-├── Integrations
-├── Pricing
-├── Download
-├── Documentation
-├── Changelog
-├── Sign In
-├── Sign Up
-├── Privacy Policy
-└── Terms and Conditions
-```
+The public website does not contain:
 
-## 9.3 Landing Page Structure
-
-```text
-Landing Page
-├── Navigation
-├── Hero Section
-│   ├── Value Proposition
-│   ├── Primary Download CTA
-│   └── Desktop Application Preview
-├── Supported Assistants
-├── Problem Statement
-├── How Concur Works
-├── Core Features
-│   ├── Unified Conversations
-│   ├── Shared Memory
-│   └── Assistant Collaboration
-├── Everyday Use Cases
-├── Privacy and Security
-├── Pricing
-├── Frequently Asked Questions
-├── Final Download CTA
-└── Footer
-```
-
-## 9.4 Suggested Hero Messaging
-
-### Headline
-
-Good things happen when your AIs work together.
-
-### Supporting Description
-
-Connect your favorite AI assistants, share context effortlessly, and get more out of the AI you already pay for.
-
-### Primary Call to Action
-
-Download Concur
-
-### Secondary Call to Action
-
-See How It Works
-
-## 9.5 Website Rendering Strategy
-
-Public marketing pages should be prerendered or statically generated where possible.
-
-Dynamic server-side functionality should be reserved for:
-
-- Authentication.
-- Account management.
-- Release metadata retrieval.
-- Download information requiring server-side validation.
-- Other personalized or request-dependent functionality.
-
-## 9.6 SEO Requirements
-
-- Page-specific metadata.
-- Open Graph metadata.
-- Social media previews.
-- Canonical URLs.
-- Sitemap.
-- Robots configuration.
-- Semantic HTML.
-- Accessible content.
-- Optimized images and assets.
-- Responsive layouts.
-- Performance monitoring.
-
-## 9.7 Download Page
-
-The download page should display:
-
-- Current stable application version.
-- Supported operating systems.
-- Available system architectures.
-- Installer type.
-- Release date.
-- System requirements.
-- Release notes.
-- Download controls.
-
-Operating system detection may be used to recommend an appropriate installer, but users must retain the ability to manually select a supported platform.
-
-Unavailable or unreleased platforms should not be presented as downloadable.
-
----
-
-# 10. Architectural Approach
-
-Concur adopts a desktop-first, serverless modular monolith architecture organized within a monorepo.
-
-The architecture consists of two independently deployable applications:
-
-1. `apps/desktop`
-2. `apps/web`
-
-## 10.1 Concur Desktop
-
-A native desktop application built using Tauri, React, Vite, and TypeScript.
-
-Responsible for:
-
-- Desktop user interface.
-- Local application state.
-- Native operating system integration.
-- Local caching.
-- Secure session storage.
-- User interaction.
-- File selection.
-- Desktop notifications.
-- Window management.
-- Global shortcuts.
-
-## 10.2 Concur Web
-
-A Next.js application containing two logical architectural layers.
-
-### Public Website
-
-- Marketing pages.
-- Product introduction.
-- Documentation.
-- Downloads.
-- Authentication pages.
-
-### Cloud Backend
-
-- Authentication.
-- User management.
-- Assistant management.
+- User authentication.
+- User dashboards.
+- User account management.
+- Conversation management.
+- Database connections.
+- MCP servers.
+- AI provider integrations.
+- Task orchestration.
+- Notification systems.
 - Shared memory.
-- Conversations.
-- Task management.
-- Assistant orchestration.
-- MCP gateway.
-- Webhook processing.
-- Event dispatching.
-- Durable workflows.
-- Permissions.
-- Audit logging.
+- Protected application APIs.
+- Server-side business logic.
 
-## 10.3 Connected Assistants
+### 9.3 Static Architecture
 
-External AI assistants execute their assigned responsibilities using their respective provider-managed environments.
+The website uses Next.js static export.
 
-Concur coordinates their activities without necessarily performing AI inference itself.
+Page content is generated at build time and distributed as
+static HTML, CSS, JavaScript, and assets.
 
-## 10.4 Architecture Definitions
+Public download links can reference:
 
-| Concept | Responsibility |
+- GitHub Releases.
+- Public release manifests.
+- Object storage.
+- Content delivery networks.
+
+No connection to the Concur application database is required.
+
+A new website deployment is required when build-time content
+changes, unless publicly available content is fetched directly
+by the browser.
+
+### 9.4 Website Pages
+
+| Route | Purpose |
 |---|---|
-| Monorepo | Overall repository organization |
-| Modular Monolith | Cloud backend business logic organization |
-| Serverless | Cloud backend deployment strategy |
-| Tauri | Native desktop application framework |
-| Next.js | Public website and serverless backend framework |
-| Vite | Desktop frontend development and bundling |
-| Event-Driven Architecture | Asynchronous communication and coordination |
-| BYOA | Connected assistant integration model |
-
-The desktop client and Next.js application have separate deployment lifecycles while remaining within a unified repository.
+| `/` | Product landing page |
+| `/features` | Product features |
+| `/integrations` | Supported assistants |
+| `/download` | Desktop downloads |
+| `/pricing` | Pricing information |
+| `/docs` | Product documentation |
+| `/changelog` | Release history |
+| `/privacy` | Privacy policy |
+| `/terms` | Terms of service |
+| `/contact` | Support information |
 
 ---
 
-# 11. High-Level System Architecture
+## 10. Application Boundaries
+
+Concur consists of three independently deployable applications.
+
+| Application | Responsibility |
+|---|---|
+| `apps/web` | Public static marketing website |
+| `apps/desktop` | Primary user-facing desktop application |
+| `apps/cloud` | Serverless backend and business logic |
+
+### 10.1 Public Website
+
+- Public content only.
+- Static deployment.
+- No application database.
+- No protected application APIs.
+- No user session.
+- No production application secrets.
+
+### 10.2 Desktop Application
+
+- Authentication interface.
+- Main application interface.
+- Conversations.
+- Assistant management.
+- Memory management.
+- Task management.
+- Notifications.
+- Settings.
+- Local preferences and approved local caching.
+- Native operating system integration.
+
+### 10.3 Cloud Backend
+
+- Authentication services.
+- Authorization.
+- Database access.
+- Assistant integrations.
+- MCP services.
+- Webhook handling.
+- Task orchestration.
+- Shared memory.
+- Persistent notifications.
+- Durable workflows.
+- File metadata and cloud storage.
+- Application observability.
+
+The desktop application never connects directly to MongoDB.
+
+The desktop application's access to cloud data is performed
+through authenticated APIs.
+
+Authentication callbacks and authorization handoff pages,
+when necessary, belong to the cloud application rather than
+the public marketing website.
+
+---
+
+## 11. High-Level System Architecture
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
-
 flowchart TD
-    USER["User"]
+    U["User"]
 
-    subgraph DESKTOP["Concur Desktop — Tauri"]
-        UI["React + Vite UI"]
-        RUST["Tauri Rust Core"]
-        CACHE[("Local Cache")]
-        NATIVE["Native Desktop Features"]
-
-        UI <--> RUST
-        RUST <--> CACHE
-        RUST --> NATIVE
+    subgraph Public["Public Website"]
+        W["Next.js Static Website"]
+        R["Public Release Distribution"]
     end
 
-    subgraph WEB["Concur Web — Next.js / Vercel"]
-        subgraph WEBSITE["Public Website"]
-            LANDING["Landing Page"]
-            DOWNLOAD["Download Page"]
-            DOCS["Documentation"]
-            AUTH_UI["Authentication Pages"]
-        end
-
-        subgraph CLOUD["Serverless Cloud Backend"]
-            API["API Route Handlers"]
-            AUTH["Authentication"]
-            MCP["Remote MCP Gateway"]
-            WEBHOOK["Webhook Handlers"]
-
-            subgraph CORE["Modular Monolith"]
-                ASSISTANTS["Assistant Management"]
-                CHAT["Conversations"]
-                MEMORY["Shared Memory"]
-                TASKS["Task Management"]
-                ORCH["Orchestration"]
-                APPROVALS["Approvals"]
-                NOTIFY["Notifications"]
-                ACTIVITY["Activity"]
-            end
-
-            PROVIDERS["Provider Integration Adapters"]
-        end
+    subgraph Desktop["Desktop Application"]
+        UI["React + Vite"]
+        T["Tauri Runtime"]
+        L["Local Storage"]
     end
 
-    subgraph INFRA["Managed Infrastructure"]
+    subgraph Cloud["Serverless Cloud"]
+        API["Next.js API"]
+        AUTH["Authentication"]
+        CORE["Modular Monolith"]
+        MCP["MCP Interface"]
+        WH["Provider Webhooks"]
+        JOB["Durable Workflows"]
+    end
+
+    subgraph Infrastructure["Managed Infrastructure"]
         DB[("MongoDB Atlas")]
-        WORKFLOWS["Inngest"]
-        STORAGE["Object Storage"]
-        RELEASES["Desktop Release Storage"]
+        S3[("Object Storage")]
     end
 
-    subgraph EXTERNAL["Connected AI Assistants"]
-        DOT["OpenAI Dot"]
-        GROK["Grok Bot"]
-        OPENBOT["Open Bot"]
-        OTHER["Other Compatible Bots"]
+    subgraph Providers["External AI Assistants"]
+        O["OpenAI Dot"]
+        G["Grok Bot"]
+        B["Open Bot"]
+        X["Other Compatible Bots"]
     end
 
-    USER --> LANDING
-    USER <--> UI
+    U --> W
+    W --> R
+    R -. "Download and install" .-> T
 
-    DOWNLOAD --> RELEASES
-    RELEASES -->|Installer Download| USER
-
-    UI <-->|Authenticated HTTPS| API
-    AUTH_UI --> AUTH
+    U --> UI
+    UI <--> T
+    T <--> L
+    UI <--> API
 
     API --> AUTH
     API --> CORE
 
-    MCP --> CORE
-    WEBHOOK --> CORE
+    MCP <--> CORE
+    WH --> CORE
+    CORE <--> JOB
 
     CORE <--> DB
-    CORE <--> WORKFLOWS
-    CORE <--> STORAGE
+    CORE <--> S3
 
-    CORE <--> PROVIDERS
-    WORKFLOWS --> PROVIDERS
+    O <--> MCP
+    G <--> MCP
+    B <--> MCP
+    X <--> MCP
 
-    PROVIDERS --> DOT
-    PROVIDERS --> GROK
-    PROVIDERS --> OPENBOT
-    PROVIDERS --> OTHER
-
-    DOT --> MCP
-    GROK --> MCP
-    OPENBOT --> MCP
-    OTHER --> MCP
+    JOB --> Providers
+    Providers --> WH
 ```
 
-Provider-specific communication paths depend on the actual capabilities and permissions of each integration.
+The public website is isolated from the operational backend.
 
-Open Bot and other assistants remain extensibility targets until their compatibility is validated.
+Only the desktop application and authorized external
+integrations interact with Concur Cloud.
 
 ---
 
-# 12. Technology Stack
+## 12. Technology Stack
 
-## 12.1 Desktop Application
+### 12.1 Desktop Application
 
-| Technology | Responsibility |
+| Technology | Purpose |
 |---|---|
-| Tauri 2 | Native desktop application framework |
-| Rust | Native commands and operating system integration |
+| Tauri v2 | Native desktop application framework |
 | React | User interface |
 | Vite | Frontend development and bundling |
 | TypeScript | Application development |
-| TanStack Router | Client-side routing |
-| TanStack Query | Server-state management |
-| Zustand | Local application state |
+| Rust | Native desktop functionality |
 | Tailwind CSS | Styling |
-| Shadcn UI | UI components |
-| React Hook Form | Form management |
-| Zod | Schema validation |
-| Lucide React | Icons |
-| SQLite | Optional local persistent cache |
-| Tauri Stronghold or OS credential storage | Secure local secrets and session storage |
+| shadcn/ui | UI component foundation |
+| TanStack Router | Application navigation |
+| TanStack Query | Cloud data fetching and caching |
+| Zustand | Client-side application state |
+| SQLite | Optional local application cache |
+| Tauri Store | Local non-sensitive preferences |
+| OS credential storage / Stronghold | Secure credential storage |
+| Tauri Notifications | Native notifications |
+| Tauri Updater | Desktop application updates |
 
-## 12.2 Public Website
+### 12.2 Public Website
 
-| Technology | Responsibility |
+| Technology | Purpose |
 |---|---|
-| Next.js | Public website framework |
-| React | User interface |
-| TypeScript | Application development |
-| Next.js App Router | Page routing and layouts |
+| Next.js | Static marketing website |
+| React | Website interface |
+| TypeScript | Development |
 | Tailwind CSS | Styling |
-| Shadcn UI | UI components |
-| Lucide React | Icons |
-| Next.js Metadata API | SEO and social sharing |
-| MDX | Optional documentation and changelog content |
-| Vercel | Website hosting and content delivery |
+| shadcn/ui | Shared visual component foundation |
+| Markdown / MDX | Documentation and content |
+| Vercel | Static website hosting |
 
-## 12.3 Cloud Backend
+The public website uses static export.
 
-| Technology | Responsibility |
+Authentication, database SDKs, MCP, and backend business
+logic are not included in this application.
+
+### 12.3 Cloud Backend
+
+| Technology | Purpose |
 |---|---|
-| Next.js Route Handlers | Serverless HTTP API |
+| Next.js Route Handlers | HTTP APIs and webhooks |
 | TypeScript | Backend development |
-| MongoDB Atlas | Centralized application database |
+| Better Auth | Authentication and session management |
+| MongoDB Atlas | Primary application database |
 | MongoDB Node.js Driver | Database access |
-| Better Auth | User authentication |
-| TypeScript MCP SDK | Remote MCP server |
-| Inngest | Durable workflows and asynchronous execution |
-| Zod | Request and event validation |
-| S3-compatible Object Storage | File and artifact storage |
-| Pino | Structured logging |
+| TypeScript MCP SDK | Model Context Protocol implementation |
+| Inngest | Durable workflows and background processing |
+| Zod | Input validation and shared schemas |
+| S3-compatible storage | Files and attachments |
+| Pino | Structured application logging |
 | Sentry | Error monitoring |
-| Vercel | Serverless application hosting |
+| Vercel | Serverless backend deployment |
 
-## 12.4 Development and Distribution
+The backend uses the Next.js Node.js runtime for routes that
+require Node-compatible dependencies.
 
-| Technology | Responsibility |
+### 12.4 Development and Infrastructure
+
+| Technology | Purpose |
 |---|---|
 | pnpm | Package management |
-| pnpm Workspaces | Monorepo organization |
-| Turborepo | Optional monorepo task orchestration |
+| pnpm Workspaces | Monorepo management |
+| Turborepo | Optional build orchestration and caching |
 | Docker Compose | Local infrastructure |
+| GitHub | Source control |
 | GitHub Actions | CI/CD and desktop releases |
-| GitHub Releases or Object Storage | Desktop installer distribution |
-| Vitest | TypeScript unit testing |
-| Playwright | Web and frontend end-to-end testing |
-| Cargo Test | Rust testing |
-| Tauri Updater | Signed desktop application updates |
-
-## 12.5 Optional Future Infrastructure
-
-The following components should only be introduced when justified:
-
-- Redis.
-- Managed real-time messaging.
-- Semantic vector search.
-- Dedicated background workers.
-- Persistent backend services.
-- Independent marketing website deployment.
-- Native mobile companion application.
+| Vitest | TypeScript unit and integration testing |
+| Playwright | Browser-based UI testing |
+| Cargo Test | Rust unit and integration testing |
+| ESLint | Code quality |
+| Prettier | Code formatting |
 
 ---
 
-# 13. Why Vite for Desktop and Next.js for Web
+## 13. Technology Decisions
 
-Concur uses different frontend technologies because the desktop application and public website have different architectural requirements.
+### 13.1 Why Tauri?
 
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+Tauri provides:
 
-flowchart TD
-    subgraph DESKTOP["Desktop Application"]
-        REACT["React + TypeScript"]
-        VITE["Vite Build"]
-        ASSETS["Static Assets<br/>dist/"]
-        TAURI["Tauri WebView"]
+- A native desktop application.
+- Lightweight application architecture.
+- Rust-based system functionality.
+- Operating system integration.
+- Native notifications.
+- System tray support.
+- Local file access with explicit permissions.
+- Cross-platform distribution.
+- Desktop update capabilities.
 
-        REACT --> VITE --> ASSETS --> TAURI
-    end
+Tauri allows Concur to deliver a desktop-native experience
+while using modern web frontend technologies.
 
-    subgraph WEB["Web Application"]
-        NEXT["Next.js"]
+### 13.2 Why Vite for Desktop Instead of Next.js?
 
-        MARKETING["Prerendered Public Pages"]
-        DYNAMIC["Dynamic Authentication"]
-        API["Serverless API Routes"]
+The desktop application does not require server-side rendering
+or a publicly accessible website runtime.
 
-        NEXT --> MARKETING
-        NEXT --> DYNAMIC
-        NEXT --> API
-    end
+Vite is suitable because:
 
-    TAURI <-->|HTTPS| API
-```
+- Tauri loads bundled frontend assets.
+- Vite supports single-page applications naturally.
+- Development configuration is straightforward.
+- No Next.js server runtime is required.
+- Native functionality is handled through Tauri.
+- Cloud APIs are provided independently.
 
-## 13.1 Desktop Technology Rationale
+### 13.3 Why Next.js for the Public Website?
 
-Vite produces static frontend assets suitable for Tauri's native WebView.
+Next.js is useful for:
 
-Next.js could be used inside Tauri through static exports. However, several of its server-dependent capabilities would become unavailable.
-
-| Feature | React + Vite | Next.js Static Export |
-|---|---|---|
-| Client-side rendering | Supported | Supported |
-| Shadcn UI | Supported | Supported |
-| Tailwind CSS | Supported | Supported |
-| Server-side rendering | Not built in | Not available |
-| Server Actions | Not built in | Not available |
-| Dynamic server routes | Not built in | Not available |
-| Client-side navigation | Flexible | Static export constraints |
-| Desktop integration | Straightforward | Additional configuration |
-
-## 13.2 Website Technology Rationale
-
-Next.js provides capabilities that are valuable for a public website:
-
-- Static generation.
-- Server-side rendering when necessary.
 - Search engine optimization.
-- Metadata and social sharing.
+- Static page generation.
+- Product documentation.
 - File-based routing.
-- Route groups.
-- Authentication pages.
-- Serverless API endpoints.
+- Website metadata.
+- Social sharing metadata.
+- Static asset distribution.
 
-## 13.3 Architecture Decision
+The website is exported as static files and does not require
+a persistent Next.js server.
 
-Use React + Vite for the desktop application.
+### 13.4 Why Next.js for the Cloud Backend?
 
-Use Next.js for the public website and centralized cloud backend.
+Next.js provides:
 
-Avoid running a separate Next.js server inside the packaged desktop application.
+- HTTP route handlers.
+- Serverless deployment compatibility.
+- Middleware and request handling.
+- TypeScript support.
+- Authentication callback endpoints.
+- Webhook endpoints.
+- Integration with managed infrastructure.
+
+The cloud application primarily uses Next.js as an HTTP
+application framework rather than as a traditional website.
+
+### 13.5 Why MongoDB?
+
+Concur handles data with varied structures, including:
+
+- Conversations.
+- Messages.
+- Assistant capabilities.
+- Context documents.
+- Task payloads.
+- Provider metadata.
+- Memory records.
+- Activity history.
+
+MongoDB provides flexible document storage for these
+structures.
+
+Schema validation, indexes, and explicit data models remain
+necessary.
+
+### 13.6 Why Inngest?
+
+Serverless HTTP requests should not be responsible for
+unbounded or long-running background execution.
+
+Inngest provides a dedicated workflow layer for:
+
+- Background task execution.
+- Durable workflow state.
+- Retries.
+- Scheduling.
+- Approval waiting.
+- Event-driven processing.
+- Recovery and reconciliation.
+
+### 13.7 Why a Modular Monolith?
+
+A modular monolith simplifies early development by providing:
+
+- One backend codebase.
+- Clear business domain boundaries.
+- Shared infrastructure.
+- Easier local development.
+- Reduced operational complexity.
+- Simpler deployment.
+- A path toward future service extraction.
+
+Concur does not require microservices during its initial
+development.
 
 ---
 
-# 14. Desktop Application Architecture
+## 14. Architectural Approach
 
-Tauri separates the application's web-based frontend from its privileged native core.
+Concur follows a Serverless Modular Monolith architecture.
 
-React manages the user interface while Rust manages native operating system functionality.
+### 14.1 Modular Monolith
+
+The backend is organized into independent business modules
+within one deployable application.
+
+Each module owns its:
+
+- Domain logic.
+- Application use cases.
+- Data access interfaces.
+- Infrastructure adapters.
+- Validation rules.
+- Public module contracts.
+
+### 14.2 Serverless Infrastructure
+
+The cloud backend uses managed, on-demand execution.
+
+Characteristics:
+
+- No manually managed permanent application server.
+- Managed database infrastructure.
+- Stateless request handling.
+- Event-driven background execution.
+- Horizontal scaling through managed infrastructure.
+- Usage-dependent operational costs.
+
+### 14.3 Serverless Does Not Mean Backendless
+
+Concur still requires a backend.
+
+The backend manages:
+
+- Security.
+- Authentication.
+- Shared context.
+- Durable state.
+- Assistant coordination.
+- External integrations.
+
+Serverless describes the deployment and execution model,
+not the absence of server-side functionality.
+
+### 14.4 Advantages
+
+- Lower initial infrastructure maintenance.
+- Independent deployment from the desktop application.
+- Automatic scaling where supported.
+- Shared context remains available across devices.
+- Cloud-compatible integrations remain accessible when the
+  desktop application is closed.
+- Reduced operational overhead for the initial product.
+
+### 14.5 Trade-offs
+
+- Cold starts.
+- Execution duration limits.
+- Managed service dependencies.
+- Potentially unpredictable usage costs.
+- More complex durable asynchronous processing.
+- Database connection management.
+- Limitations for persistent connections.
+- Local-device tasks cannot continue when their required
+  local process is unavailable.
+
+These trade-offs should be measured through proof-of-concept
+testing before committing to production infrastructure.
+
+---
+
+## 15. Architectural Design Principles
+
+- Separation of concerns.
+- Domain-oriented modularity.
+- Dependency inversion.
+- Explicit module boundaries.
+- Stateless HTTP request handling.
+- Durable persistent state.
+- Infrastructure abstraction.
+- Provider-independent contracts.
+- Event-driven processing.
+- Secure-by-default access.
+- Idempotent operations.
+- Incremental scalability.
+
+Business logic must not be tightly coupled to:
+
+- Next.js.
+- MongoDB.
+- Inngest.
+- A specific AI provider.
+- The desktop user interface.
+
+These technologies should be accessed through appropriate
+interfaces and infrastructure adapters.
+
+---
+
+## 16. Application Architecture
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
-
-flowchart TD
-    subgraph FRONTEND["WebView Frontend"]
-        UI["React UI"]
-        ROUTER["TanStack Router"]
-        STATE["Zustand"]
-        QUERY["TanStack Query"]
-        CLIENT["Cloud API Client"]
+flowchart LR
+    subgraph Web["apps/web"]
+        W["Static Website"]
     end
 
-    subgraph NATIVE["Tauri Rust Core"]
-        IPC["Native Commands"]
-        TRAY["System Tray"]
-        SHORTCUTS["Global Shortcuts"]
-        FILES["Authorized File Access"]
-        SESSION["Secure Session Storage"]
-        NOTIFY["Native Notifications"]
-        CACHE["Local Cache"]
-        UPDATER["Application Updater"]
+    subgraph Desktop["apps/desktop"]
+        D["React UI"]
+        S["Client Services"]
+        T["Tauri Native Runtime"]
+
+        D --> S
+        D --> T
     end
 
-    CLOUD["Concur Cloud"]
+    subgraph Cloud["apps/cloud"]
+        A["HTTP API"]
+        M["Business Modules"]
+        I["Infrastructure"]
+        F["Durable Workflows"]
 
-    UI --> ROUTER
-    UI --> STATE
-    UI --> QUERY
-    QUERY --> CLIENT
+        A --> M
+        M --> I
+        F --> M
+    end
 
-    CLIENT <-->|Authenticated HTTPS| CLOUD
+    subgraph Shared["Shared Packages"]
+        C["Contracts"]
+        U["UI Components"]
+        P["API Client"]
+    end
 
-    UI <-->|Tauri IPC| IPC
+    W -.-> U
 
-    IPC --> TRAY
-    IPC --> SHORTCUTS
-    IPC --> FILES
-    IPC --> SESSION
-    IPC --> NOTIFY
-    IPC --> CACHE
-    IPC --> UPDATER
+    D -.-> U
+    D -.-> C
+    S -.-> P
+
+    P -.-> C
+    A -.-> C
+
+    S -->|"Authenticated HTTPS"| A
 ```
 
-Cloud communication may be mediated through an appropriately restricted native API client when necessary to protect session credentials.
+The public website does not interact with the cloud application
+at runtime.
 
-## 14.1 Native Desktop Features
-
-### System Tray
-
-Keep Concur accessible without requiring the main application window to remain visible.
-
-### Global Shortcuts
-
-Allow users to quickly access Concur from anywhere on their desktop.
-
-Shortcuts must be configurable to avoid conflicts with other applications.
-
-### Quick Access Window
-
-A lightweight optional window for:
-
-- Asking assistants a question.
-- Creating a task.
-- Searching shared memory.
-- Checking notifications.
-
-### Native Notifications
-
-Display system-level notifications for task completion, approval requests, and important assistant activity while the application is running.
-
-### Local File Integration
-
-Allow users to select documents and explicitly authorize their upload or sharing with connected assistants.
-
-### Startup Behavior
-
-Allow users to optionally launch Concur when their computer starts.
-
-### Automatic Updates
-
-Distribute signed desktop releases through an authorized update mechanism.
-
-## 14.2 Platform Support Strategy
-
-Initial development should prioritize Windows.
-
-Additional platform support:
-
-1. Windows
-2. macOS
-3. Linux
-
-Each platform requires appropriate packaging, native integration testing, and distribution configuration.
+Shared packages provide reusable code without introducing
+runtime dependencies between the website and backend.
 
 ---
 
-# 15. Cloud-First Architecture with Local Caching
+## 17. Modular Monolith Structure
 
-Concur is cloud-first rather than entirely local-first.
-
-The centralized database remains the authoritative source for shared memory, collaboration, task execution state, and provider integrations.
-
-The desktop stores selected information locally to improve responsiveness and provide limited offline functionality.
-
-| Responsibility | Desktop | Cloud |
-|---|---:|---:|
-| User interface | Yes | No |
-| Native operating system integration | Yes | No |
-| Global shortcuts | Yes | No |
-| Native preferences | Yes | No |
-| Cached conversations | Yes | Yes |
-| Offline request queue | Optional | No |
-| User authentication | Client | Authority |
-| Shared memory | Authorized cache | Authority |
-| Assistant communication | Client | Authority |
-| Task orchestration | No | Yes |
-| MCP gateway | No | Yes |
-| Webhook processing | No | Yes |
-| Provider credentials | No | Yes |
-| Durable workflow recovery | No | Yes |
-
-## 15.1 Application Availability
-
-Users do not need to keep their computer powered on for cloud-connected assistants to continue collaborating.
-
-Tasks requiring direct access to local files or native operating system functionality require an available and authorized local process.
-
-## 15.2 Offline Mode
-
-Optional offline functionality may include:
-
-- Viewing cached conversations.
-- Viewing cached tasks.
-- Accessing locally cached memories where authorized.
-- Drafting messages.
-- Editing local preferences.
-- Queuing requests for later synchronization.
-
-Offline requests must be validated again by the cloud before execution.
-
----
-
-# 16. Next.js Web and Cloud Architecture
-
-The public website and cloud backend are organized within the same Next.js application.
+Each cloud business module follows a layered structure.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
-
 flowchart TD
-    VISITOR["Website Visitor"]
-    DESKTOP["Concur Desktop"]
-    AGENTS["Connected Assistants"]
+    P["Presentation / Transport"]
+    A["Application Layer"]
+    D["Domain Layer"]
+    I["Infrastructure Layer"]
+    E["External Services"]
 
-    subgraph NEXT["Next.js Application"]
-        MARKETING["Marketing Route Group"]
-        AUTH["Authentication Route Group"]
-        DOCS["Documentation Route Group"]
-
-        API["Application API"]
-        MCP["MCP Gateway"]
-        WEBHOOKS["Webhook Handlers"]
-
-        SERVICES["Modular Monolith Services"]
-    end
-
-    RELEASES["Release Storage"]
-    DB[("MongoDB")]
-    WORKFLOWS["Inngest"]
-
-    VISITOR --> MARKETING
-    VISITOR --> DOCS
-    VISITOR --> AUTH
-
-    MARKETING --> RELEASES
-
-    DESKTOP <--> API
-
-    AGENTS <--> MCP
-    AGENTS --> WEBHOOKS
-
-    AUTH --> SERVICES
-    API --> SERVICES
-    MCP --> SERVICES
-    WEBHOOKS --> SERVICES
-
-    SERVICES <--> DB
-    SERVICES <--> WORKFLOWS
+    P --> A
+    A --> D
+    I --> D
+    I --> A
+    I --> E
 ```
 
-## 16.1 Route Groups
+### 17.1 Domain Layer
 
-The Next.js App Router should separate:
+Contains:
 
-- `(marketing)` — Public product pages.
-- `(auth)` — Registration, sign-in, and desktop authorization.
-- `(resources)` — Documentation and release history.
-- `api` — Server-side application interfaces.
+- Entities.
+- Domain value objects.
+- Business rules.
+- Domain events.
+- Repository interfaces.
 
-Route groups provide organizational separation without necessarily changing the public URL structure.
+The domain layer should remain independent of infrastructure
+frameworks.
 
-## 16.2 Deployment Strategy
+### 17.2 Application Layer
 
-The public website and cloud backend initially share one Vercel project.
+Contains:
 
-The website may be extracted into an independently deployable application later if justified by:
+- Use cases.
+- Commands.
+- Queries.
+- Application services.
+- Authorization checks.
+- Orchestration interfaces.
 
-- Independent release requirements.
-- Separate development teams.
-- Traffic isolation.
-- Different infrastructure requirements.
-- Measured operational limitations.
+### 17.3 Infrastructure Layer
+
+Contains:
+
+- Database repository implementations.
+- External API adapters.
+- Event publishers.
+- Storage implementations.
+- Infrastructure-specific configuration.
+
+### 17.4 Presentation Layer
+
+Contains:
+
+- HTTP route handlers.
+- MCP tool handlers.
+- Webhook handlers.
+- Request validation.
+- Response serialization.
+
+These entry points call application use cases rather than
+implementing business logic directly.
 
 ---
 
-# 17. Modular Monolith Architecture
-
-The cloud backend consists of independently organized business modules within a single Next.js application.
-
-## 17.1 Architectural Layers
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
-flowchart TD
-    CLIENTS["Desktop and Web Clients"]
-
-    INTERFACE["Interface Layer<br/>HTTP API, MCP, Webhooks"]
-
-    APPLICATION["Application Layer<br/>Services and Use Cases"]
-
-    DOMAIN["Domain Layer<br/>Business Rules and Entities"]
-
-    CONTRACTS["Repository and Provider Interfaces"]
-
-    INFRA["Infrastructure Layer<br/>MongoDB, Events, Storage, Integrations"]
-
-    CLIENTS --> INTERFACE
-    INTERFACE --> APPLICATION
-
-    APPLICATION --> DOMAIN
-    APPLICATION --> CONTRACTS
-
-    INFRA -. Implements .-> CONTRACTS
-```
-
-## 17.2 Business Modules
+## 18. Business Modules
 
 | Module | Responsibility |
 |---|---|
-| Auth | Authentication and account access |
+| Auth | Identity and session integration |
 | Users | User profiles and preferences |
-| Workspaces | Personal and project workspaces |
-| Assistants | AI assistant connections and capabilities |
-| Conversations | Messages and conversation history |
-| Memory | Shared context management |
-| Tasks | Task lifecycle and dependency management |
-| Orchestration | Assistant routing and coordination |
-| Approvals | Human authorization workflows |
-| Notifications | User notifications |
-| Activity | Audit and execution history |
+| Workspaces | Workspace ownership and isolation |
+| Assistants | Connected assistant management |
+| Conversations | Conversations and messages |
+| Memory | Shared persistent context |
+| Tasks | Task creation and lifecycle |
+| Orchestration | Cross-assistant coordination |
+| Approvals | Human-in-the-loop authorization |
+| Notifications | Persistent user notifications |
+| Activity | User-facing activity history and audit records |
 
-## 17.3 Module Communication
+### 18.1 Module Communication
 
-Modules communicate through explicit service interfaces or application events.
+Modules communicate through:
 
-A module must not directly modify another module's database records.
+- Public application interfaces.
+- Explicit application services.
+- Domain events.
+- Integration events.
 
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
+Modules should not:
 
-flowchart LR
-    CHAT["Conversations"]
-    ORCH["Orchestration"]
-    TASKS["Tasks"]
-    AGENTS["Assistants"]
-    MEMORY["Memory"]
-    APPROVALS["Approvals"]
-    EVENTS["Application Events"]
-    NOTIFY["Notifications"]
-    AUDIT["Activity"]
-
-    CHAT --> ORCH
-
-    ORCH --> TASKS
-    ORCH --> AGENTS
-    ORCH --> MEMORY
-    ORCH --> APPROVALS
-
-    TASKS --> EVENTS
-    AGENTS --> EVENTS
-    MEMORY --> EVENTS
-    APPROVALS --> EVENTS
-
-    EVENTS --> NOTIFY
-    EVENTS --> AUDIT
-```
+- Directly import another module's private implementation.
+- Directly modify another module's database collections.
+- Depend on circular imports.
+- Bypass another module's authorization rules.
 
 ---
 
-# 18. Assistant Integration Architecture
+## 19. Assistant Integration Architecture
 
-Concur uses provider-specific adapters to abstract differences between AI assistant platforms.
+Concur uses a provider adapter pattern.
 
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
+Each AI provider exposes different integration capabilities.
 
-flowchart TD
-    ORCH["Concur Orchestrator"]
-
-    INTERFACE["Assistant Provider Interface"]
-
-    OPENAI["OpenAI Adapter"]
-    GROK["Grok Adapter"]
-    OPENBOT["Open Bot Adapter"]
-    GENERIC["Generic Provider Adapter"]
-
-    DOT["OpenAI Dot"]
-    GBOT["Grok Bot"]
-    OBOT["Open Bot"]
-    OTHER["Other Compatible Bots"]
-
-    ORCH --> INTERFACE
-
-    INTERFACE --> OPENAI
-    INTERFACE --> GROK
-    INTERFACE --> OPENBOT
-    INTERFACE --> GENERIC
-
-    OPENAI <--> DOT
-    GROK <--> GBOT
-    OPENBOT <--> OBOT
-    GENERIC <--> OTHER
-
-    style INTERFACE fill:#18181b,color:#e4e4e7,stroke:#71717a
-```
-
-## 18.1 Provider Capabilities
-
-Every provider adapter should declare its supported capabilities.
-
-Examples include:
-
-- Remote MCP tools.
-- Incoming messages.
-- Outgoing messages.
-- Event-triggered execution.
-- Webhook-triggered execution.
-- Scheduled execution.
-- Task delegation.
-- Result reporting.
-- File sharing.
-- Usage reporting.
-- Cancellation.
-
-Concur must expose only functionality supported by the connected provider.
-
-## 18.2 Integration Strategy
-
-| Provider | Proposed Integration |
-|---|---|
-| OpenAI Dot | Remote MCP tools and authorized MCP Events |
-| Grok Bot | Remote MCP tools and webhook-triggered routines |
-| Open Bot | To be validated |
-| Other Compatible Bots | Provider-specific MCP, events, or authorized APIs |
-
-## 18.3 Provider Interface Boilerplate
-
-```typescript
-export interface ProviderCapabilities {
-  messaging: boolean;
-  remoteMcp: boolean;
-  eventTriggers: boolean;
-  webhooks: boolean;
-  taskExecution: boolean;
-  resultReporting: boolean;
-  usageReporting: boolean;
-  cancellation: boolean;
-}
-
-export interface DispatchTaskInput {
-  taskId: string;
-  assistantId: string;
-  instruction: string;
-  contextReferences: string[];
-  idempotencyKey: string;
-}
-
-export interface DispatchReceipt {
-  accepted: boolean;
-  providerRunId?: string;
-  message?: string;
-}
-
-export interface AssistantProvider {
-  readonly providerId: string;
-
-  getCapabilities(): ProviderCapabilities;
-
-  validateConnection(
-    assistantId: string
-  ): Promise<boolean>;
-
-  dispatchTask(
-    input: DispatchTaskInput
-  ): Promise<DispatchReceipt>;
-}
-```
-
-Adapters must use official and authorized provider integration mechanisms.
-
----
-
-# 19. MCP Communication Layer
-
-Concur exposes an authenticated remote MCP server that connected assistants can use to retrieve authorized information and perform supported actions.
-
-The MCP gateway is an application interface rather than the owner of business logic.
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
-flowchart LR
-    AGENT["Connected Assistant"]
-
-    MCP["Remote MCP Gateway"]
-
-    AUTH["Authentication and Authorization"]
-
-    MEMORY["Memory Service"]
-    TASK["Task Service"]
-    CHAT["Conversation Service"]
-    ASSISTANTS["Assistant Service"]
-    APPROVAL["Approval Service"]
-
-    AGENT <--> MCP
-    MCP --> AUTH
-
-    AUTH --> MEMORY
-    AUTH --> TASK
-    AUTH --> CHAT
-    AUTH --> ASSISTANTS
-    AUTH --> APPROVAL
-```
-
-## 19.1 Proposed MCP Tools
-
-| Tool | Responsibility |
-|---|---|
-| `get_context` | Retrieve authorized shared context |
-| `search_memory` | Search relevant memories |
-| `update_context` | Suggest or record context changes |
-| `list_assistants` | Discover available assistants |
-| `send_message` | Send a message to another assistant |
-| `delegate_task` | Assign work to another assistant |
-| `get_pending_tasks` | Retrieve pending assignments |
-| `claim_task` | Claim an assigned task |
-| `get_task_status` | Retrieve task progress |
-| `update_task_status` | Report execution status |
-| `submit_result` | Return completed work |
-| `request_approval` | Request human authorization |
-| `get_permissions` | Retrieve authorized permissions |
-
-## 19.2 MCP Transport
-
-The production MCP gateway should use authenticated remote HTTPS.
-
-Stateless Streamable HTTP is preferred where supported by the connected provider.
-
-Requirements:
-
-- Authenticated requests.
-- Scoped permissions.
-- Tenant isolation.
-- Schema validation.
-- Rate limiting.
-- Audit logging.
-- Provider compatibility.
-- Supported protocol versions.
-
-## 19.3 MCP Events and Webhooks
-
-MCP tools allow assistants to read information and perform actions.
-
-Events and webhooks notify or activate authorized assistant workflows when relevant work becomes available.
-
-MCP compatibility alone does not guarantee that a provider supports externally triggered assistant execution.
-
----
-
-# 20. Agent-to-Agent Communication
-
-Concur coordinates assistant communication through persistent messages, tasks, and provider-supported event delivery.
-
-## 20.1 Example Collaboration
-
-A user instructs OpenAI Dot to review a project with Grok Bot.
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","actorBkg":"#27272a","actorBorder":"#52525b","actorTextColor":"#e4e4e7","actorLineColor":"#71717a","signalColor":"#a1a1aa","signalTextColor":"#e4e4e7","noteBkgColor":"#303030","noteTextColor":"#e4e4e7","noteBorderColor":"#52525b"}}}%%
-
-sequenceDiagram
-    participant D as OpenAI Dot
-    participant C as Concur MCP
-    participant DB as MongoDB
-    participant W as Durable Workflow
-    participant G as Grok Bot
-
-    D->>C: Delegate task
-    C->>DB: Persist task and outbox event
-    C-->>D: Task accepted
-
-    W->>DB: Process dispatch event
-    W->>G: Trigger authorized webhook
-
-    G-->>W: Dispatch acknowledged
-
-    Note over W,G: No continuously running Concur function required
-
-    G->>C: Claim assigned task
-    G->>C: Retrieve authorized context
-    C-->>G: Return context
-
-    G->>G: Execute assigned task
-
-    G->>C: Submit result
-    C->>DB: Persist result and completion event
-
-    W->>D: Deliver subscribed completion event
-
-    D->>C: Retrieve task result
-    C-->>D: Return completed result
-
-    D->>D: Continue collaboration
-```
-
-A provider acknowledging the dispatch of a task does not necessarily indicate that the task has completed.
-
-Concur tracks task acceptance, confirmed execution, and completion independently.
-
----
-
-# 21. User-Initiated Collaboration
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
-flowchart TD
-    REQUEST["User Request"]
-
-    MODE{"Collaboration Mode"}
-
-    SINGLE["Individual Assistant"]
-    AUTO["Automatic Assignment"]
-    COLLAB["Multiple Assistants"]
-    REVIEW["Second Opinion"]
-
-    CREATE["Create Task or Workflow"]
-    DISPATCH["Dispatch to Selected Assistants"]
-    WAIT["Wait for Results"]
-    PERSIST["Persist Results"]
-    DISPLAY["Display Results in Concur Desktop"]
-
-    REQUEST --> MODE
-
-    MODE --> SINGLE
-    MODE --> AUTO
-    MODE --> COLLAB
-    MODE --> REVIEW
-
-    SINGLE --> CREATE
-    AUTO --> CREATE
-    COLLAB --> CREATE
-    REVIEW --> CREATE
-
-    CREATE --> DISPATCH --> WAIT --> PERSIST --> DISPLAY
-```
-
-## 21.1 Automatic Routing
-
-For the MVP, automatic assignment should use deterministic routing rules.
-
-Routing decisions may consider:
-
-- Assistant capabilities.
-- User preferences.
-- Connection status.
-- Task category.
-- Required permissions.
-- Existing responsibilities.
-- Concurrent task limits.
-
-An integrated LLM-powered router is not required for the initial version.
-
-Where semantic interpretation is necessary, Concur may delegate that responsibility to an authorized connected assistant.
-
----
-
-# 22. Shared Context Architecture
-
-Concur provides a provider-independent context repository.
-
-It does not assume unrestricted access to the private native memory or conversation history of connected AI providers.
-
-Shared memory consists of information explicitly provided, imported through authorized mechanisms, or contributed by connected assistants.
+The adapter translates provider-specific behavior into a
+consistent Concur interface.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
-
 flowchart TD
-    USER["User"]
+    O["Concur Orchestration"]
+    R["Provider Registry"]
+    I["Assistant Provider Interface"]
 
-    DOT["OpenAI Dot"]
-    GROK["Grok Bot"]
-    OTHER["Other Assistants"]
+    O --> R
+    R --> I
 
-    ACCESS["Context Access Control"]
+    I --> A["OpenAI Adapter"]
+    I --> B["Grok Adapter"]
+    I --> C["Open Bot Adapter"]
+    I --> D["Generic Adapter"]
 
-    subgraph SHARED["Concur Shared Memory"]
-        PERSONAL["Personal Context"]
-        PROJECT["Project Context"]
-        OPERATIONAL["Operational Context"]
-        HISTORY["Historical Context"]
-    end
-
-    DB[("MongoDB Atlas")]
-
-    USER <--> ACCESS
-
-    DOT <--> ACCESS
-    GROK <--> ACCESS
-    OTHER <--> ACCESS
-
-    ACCESS <--> SHARED
-
-    SHARED <--> DB
+    A <--> OA["OpenAI Integration"]
+    B <--> GR["Grok Integration"]
+    C <--> OB["Open Bot Integration"]
+    D <--> OT["Other Compatible Providers"]
 ```
 
-## 22.1 Memory Categories
+### 19.1 Provider Capabilities
 
-### Personal Context
+An assistant may support one or more capabilities:
 
-- Preferences
-- Interests
-- Communication style
-- Skills
-- Learning objectives
-- Personal goals
+- Reading context.
+- Updating context.
+- Receiving messages.
+- Receiving delegated tasks.
+- Sending task results.
+- Remote MCP tools.
+- Event-triggered execution.
+- Webhook-triggered execution.
+- Direct conversational requests.
+- File processing.
 
-### Project Context
+Not every provider supports every capability.
 
-- Project descriptions
-- Requirements
-- Documents
-- Technical information
-- Decisions
-- Constraints
-
-### Operational Context
-
-- Active tasks
-- Responsibilities
-- Deadlines
-- Dependencies
-- Progress
-
-### Historical Context
-
-- Completed tasks
-- Previous findings
-- Important decisions
-- Assistant contributions
-- Lessons learned
-
-## 22.2 Memory Record Boilerplate
+### 19.2 Provider Interface
 
 ```typescript
-export interface MemoryRecord {
-  id: string;
-  userId: string;
-  workspaceId?: string;
+export interface AssistantCapabilities {
+  readContext: boolean;
+  writeContext: boolean;
+  receiveMessages: boolean;
+  receiveTasks: boolean;
+  eventTriggers: boolean;
+  webhookTriggers: boolean;
+  streaming: boolean;
+  fileAccess: boolean;
+}
 
-  category:
-    | "personal"
-    | "project"
-    | "operational"
-    | "historical";
+export interface AssistantProvider {
+  readonly id: string;
 
-  title: string;
-  content: string;
-  tags: string[];
+  getCapabilities(
+    connectionId: string
+  ): Promise<AssistantCapabilities>;
 
-  source: {
-    type: "user" | "assistant" | "import";
-    sourceId?: string;
-  };
+  validateConnection(
+    connectionId: string
+  ): Promise<boolean>;
 
-  visibility: "private" | "shared" | "restricted";
-
-  allowedAssistantIds: string[];
-
-  version: number;
-
-  createdAt: Date;
-  updatedAt: Date;
+  dispatchTask(
+    request: DispatchTaskRequest
+  ): Promise<DispatchTaskResult>;
 }
 ```
 
-## 22.3 Context Management Rules
+The provider interface is illustrative and should evolve
+through actual integration testing.
 
-- Users retain control over their shared context.
-- Assistants retrieve only relevant and authorized information.
-- Every memory maintains source attribution.
-- Important updates are versioned.
-- Conflicting information must not be silently overwritten.
-- Sensitive information is private by default.
-- Users can revoke assistant access.
-- Users can edit, export, or delete shared memory.
-- Assistant-generated content is treated as untrusted input.
+Unsupported capabilities should be disabled instead of
+simulated through unsupported techniques.
 
-## 22.4 Context Retrieval Strategy
+### 19.3 Bring Your Own Agent
 
-For the MVP:
+Concur allows users to connect existing compatible AI
+services where authorized integration methods are available.
 
-- Structured filters.
-- MongoDB indexes.
-- Full-text or keyword search.
-- Workspace-level context retrieval.
-- Explicit memory references.
+An existing consumer AI subscription does not automatically
+provide:
 
-Semantic search and embeddings may be introduced later if justified by measured retrieval quality.
+- API credits.
+- Unrestricted programmatic access.
+- External automation permissions.
+- Access to complete conversation history.
+- Support for remote task dispatch.
+
+Users must meet the relevant provider requirements.
+
+Additional API charges may apply.
 
 ---
 
-# 23. Task Lifecycle
+## 20. Model Context Protocol Architecture
 
-Every delegated task maintains persistent execution state.
+MCP provides a standardized interface through which compatible
+assistants can access Concur tools and context.
+
+Concur Cloud acts as a remotely accessible MCP server.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+flowchart TD
+    A["Compatible AI Assistant"]
+    M["Concur Remote MCP Server"]
+    H["Authentication and Authorization"]
+    R["MCP Tool Registry"]
+    U["Application Use Cases"]
+
+    A <--> M
+    M --> H
+    H --> R
+    R --> U
+
+    U --> C["Context Module"]
+    U --> MEM["Memory Module"]
+    U --> T["Tasks Module"]
+    U --> O["Orchestration Module"]
+    U --> P["Approvals Module"]
+```
+
+### 20.1 Proposed MCP Tools
+
+| Tool | Purpose |
+|---|---|
+| `get_context` | Retrieve authorized context |
+| `search_memory` | Search shared memory |
+| `update_context` | Update shared context |
+| `list_assistants` | Discover available assistants |
+| `send_message` | Request delivery of a message |
+| `delegate_task` | Assign a task |
+| `get_pending_tasks` | Retrieve assigned tasks |
+| `claim_task` | Claim an available task |
+| `get_task_status` | Retrieve task progress |
+| `update_task_status` | Report task progress |
+| `submit_result` | Submit a task result |
+| `request_approval` | Request user authorization |
+| `get_permissions` | Retrieve granted permissions |
+
+### 20.2 Transport
+
+Prefer supported remote MCP transport mechanisms suitable
+for the deployment environment.
+
+The cloud application must not assume that a long-lived MCP
+connection can remain active indefinitely in a serverless
+function.
+
+Persistent task and session information should be stored in
+durable infrastructure where required.
+
+### 20.3 MCP Limitations
+
+MCP alone does not guarantee:
+
+- Autonomous execution.
+- Assistant-to-assistant communication.
+- Background execution.
+- Access to existing assistant history.
+- Automatic push notifications.
+- Compatibility with every AI service.
+
+Provider-supported invocation and event mechanisms are still
+required.
+
+### 20.4 Proposed Provider Integration Methods
+
+| Provider | Proposed Integration |
+|---|---|
+| OpenAI Dot | Authorized MCP tools and supported MCP Events |
+| Grok Bot | Remote MCP tools and supported routine triggers |
+| Open Bot | Future capability investigation |
+| Other assistants | Supported MCP, APIs, or webhooks |
+
+Each integration must pass a proof of concept before being
+advertised as supported.
+
+---
+
+## 21. Shared Context Architecture
+
+Concur maintains a structured context model rather than
+indiscriminately forwarding complete conversations.
+
+### 21.1 Context Sources
+
+- User-provided profile information.
+- Shared workspace information.
+- Conversation summaries.
+- Selected conversation messages.
+- User instructions.
+- Approved memories.
+- Task descriptions.
+- Previous task results.
+- File references.
+
+### 21.2 Context Assembly
+
+When an assistant requests context, Concur:
+
+1. Authenticates the requesting assistant.
+2. Determines the authorized workspace.
+3. Checks the granted permissions.
+4. Retrieves relevant information.
+5. Filters sensitive or restricted content.
+6. Builds a bounded context payload.
+7. Records significant access activity.
+8. Returns the authorized payload.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+flowchart TD
+    A["Context Request"]
+    P["Permission Check"]
+    R["Context Retrieval"]
+    F["Privacy and Relevance Filter"]
+    B["Context Builder"]
+    C["Authorized Context Payload"]
+
+    A --> P
+    P --> R
+
+    R --> M["Shared Memory"]
+    R --> H["Conversation History"]
+    R --> T["Task Results"]
+    R --> W["Workspace Metadata"]
+
+    M --> F
+    H --> F
+    T --> F
+    W --> F
+
+    F --> B
+    B --> C
+```
+
+### 21.3 Context Model
+
+```typescript
+interface SharedContext {
+  id: string;
+  workspaceId: string;
+  sourceType: string;
+  sourceId?: string;
+  title: string;
+  content: string;
+  visibility: "private" | "shared" | "restricted";
+  allowedAssistantIds: string[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### 21.4 Context Management Principles
+
+- Share only relevant information.
+- Avoid unrestricted conversation forwarding.
+- Preserve information provenance.
+- Respect workspace boundaries.
+- Allow users to revoke access.
+- Record important context modifications.
+- Enforce context-size limits.
+
+---
+
+## 22. Shared Memory Architecture
+
+Memory is persisted independently of individual assistants.
+
+### 22.1 Memory Categories
+
+- Personal memory.
+- Workspace memory.
+- Project memory.
+- Conversation summaries.
+- Task-generated knowledge.
+- User-managed instructions.
+
+### 22.2 Memory Record
+
+```typescript
+interface MemoryRecord {
+  id: string;
+  workspaceId: string;
+  category: string;
+  content: string;
+  tags: string[];
+  sourceType: string;
+  sourceId?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### 22.3 Memory Lifecycle
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+flowchart LR
+    A["Capture"]
+    B["Validate"]
+    C["Store"]
+    D["Retrieve"]
+    E["Use"]
+    F["Review"]
+    G["Update or Delete"]
+
+    A --> B --> C --> D --> E --> F --> G
+    G --> C
+```
+
+### 22.4 Memory Retrieval
+
+The initial implementation may use:
+
+- Workspace filtering.
+- Metadata filtering.
+- Tags.
+- Keyword search.
+- Conversation summaries.
+
+Semantic retrieval and vector search can be introduced
+when justified by real usage.
+
+### 22.5 Memory Ownership
+
+Memory remains under user control.
+
+Assistants receive permission to read or modify memory.
+
+They do not receive unrestricted ownership of it.
+
+---
+
+## 23. Task Orchestration
+
+Concur coordinates tasks between compatible assistants.
+
+### 23.1 Task Lifecycle
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
 stateDiagram-v2
     [*] --> Pending
 
-    Pending --> Dispatching
+    Pending --> AwaitingApproval
+    Pending --> Queued
     Pending --> Cancelled
 
-    Dispatching --> Dispatched
-    Dispatching --> RetryScheduled
-    Dispatching --> UnknownOutcome
+    AwaitingApproval --> Queued
+    AwaitingApproval --> Cancelled
 
-    Dispatched --> InProgress
+    Queued --> Dispatched
+    Queued --> Retrying
+    Queued --> Failed
+    Queued --> Cancelled
+
+    Dispatched --> Running
+    Dispatched --> TimedOut
     Dispatched --> Failed
 
-    UnknownOutcome --> Dispatched: Confirmed
-    UnknownOutcome --> RetryScheduled: Safe to retry
-    UnknownOutcome --> Failed: Cannot reconcile
+    Running --> Completed
+    Running --> Retrying
+    Running --> TimedOut
+    Running --> Failed
+    Running --> Cancelled
 
-    InProgress --> AwaitingApproval
-    InProgress --> Completed
-    InProgress --> Failed
+    TimedOut --> Retrying
+    TimedOut --> Failed
 
-    AwaitingApproval --> Pending: Approved continuation
-    AwaitingApproval --> Cancelled: Rejected
-
-    RetryScheduled --> Dispatching
-    RetryScheduled --> Failed: Retry limit reached
-
-    Pending --> Failed: Deadline exceeded
+    Retrying --> Queued
 
     Completed --> [*]
     Failed --> [*]
     Cancelled --> [*]
 ```
 
-## 23.1 Task Record Boilerplate
+### 23.2 Task States
+
+- Pending.
+- Awaiting approval.
+- Queued.
+- Dispatched.
+- Running.
+- Retrying.
+- Completed.
+- Failed.
+- Cancelled.
+- Timed out.
+
+### 23.3 Task Model
 
 ```typescript
-export type TaskStatus =
-  | "pending"
-  | "dispatching"
-  | "dispatched"
-  | "unknown_outcome"
-  | "in_progress"
-  | "awaiting_approval"
-  | "retry_scheduled"
-  | "completed"
-  | "failed"
-  | "cancelled";
-
-export interface Task {
+interface Task {
   id: string;
-  userId: string;
-
-  workspaceId?: string;
-  conversationId?: string;
-
+  workspaceId: string;
   title: string;
-  instruction: string;
+  description: string;
+  status: string;
+
+  requestedBy: {
+    type: "user" | "assistant";
+    id: string;
+  };
 
   assignedAssistantId: string;
-  delegatedByAssistantId?: string;
-
   parentTaskId?: string;
-  dependencyTaskIds: string[];
 
   contextReferences: string[];
-
-  status: TaskStatus;
-
-  idempotencyKey: string;
-
-  attemptCount: number;
-  maxAttempts: number;
-
-  providerRunId?: string;
   resultReference?: string;
 
-  deadlineAt?: Date;
+  idempotencyKey: string;
+  attemptCount: number;
+  maxAttempts: number;
+  delegationDepth: number;
 
-  createdAt: Date;
-  updatedAt: Date;
-  completedAt?: Date;
+  createdAt: string;
+  updatedAt: string;
+  deadlineAt?: string;
+  completedAt?: string;
 }
 ```
 
+### 23.4 Delegation Limits
+
+To prevent uncontrolled assistant interactions:
+
+- Limit delegation depth.
+- Limit retries.
+- Limit task duration.
+- Limit concurrent tasks.
+- Prevent circular delegation.
+- Enforce workspace quotas.
+- Enforce user-defined permissions.
+- Require approval where appropriate.
+- Support task cancellation.
+
 ---
 
-# 24. Serverless Durable Execution
+## 24. Cross-Assistant Communication Flow
 
-Concur does not keep a serverless function active while an external assistant performs a long-running task.
-
-Execution is divided into independently recoverable steps.
+Example: OpenAI Dot delegates a research task to Grok Bot.
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","actorBkg":"#27272a","actorBorder":"#52525b","actorTextColor":"#e4e4e7","signalColor":"#a1a1aa","signalTextColor":"#e4e4e7","activationBkgColor":"#3f3f46","activationBorderColor":"#71717a"}}}%%
+sequenceDiagram
+    participant U as User
+    participant O as OpenAI Dot
+    participant C as Concur Cloud
+    participant DB as MongoDB
+    participant W as Workflow Engine
+    participant G as Grok Bot
 
+    U->>O: Request research
+    O->>C: Delegate task through MCP
+
+    C->>C: Validate permissions
+    C->>DB: Save task and outbox event
+    C-->>O: Return task ID
+
+    C->>W: Publish durable task event
+    W->>G: Authorized routine trigger
+
+    G->>C: Claim task through MCP
+    G->>C: Request authorized context
+    C->>DB: Retrieve context
+    C-->>G: Return context
+
+    G->>G: Perform research
+    G->>C: Submit result through MCP
+
+    C->>DB: Persist result and completion
+    C->>DB: Store notification
+
+    C->>W: Publish task completed event
+    W-->>O: Notify through supported event mechanism
+
+    O->>C: Retrieve completed result
+    C-->>O: Return result
+    O-->>U: Present research
+```
+
+This flow represents an intended integration pattern.
+
+If a provider cannot receive completion events, the result
+can instead be retrieved through supported polling or an
+explicit user interaction.
+
+The desktop application is not required to remain open for
+supported cloud-only operations.
+
+---
+
+## 25. Event-Driven and Durable Workflow Architecture
+
+Serverless requests should return promptly after recording
+the required persistent state.
+
+Long-running work is delegated to durable workflows.
+
+### 25.1 Event Examples
+
+```text
+assistant.connected
+assistant.disconnected
+
+conversation.created
+message.created
+
+memory.created
+memory.updated
+
+task.created
+task.queued
+task.dispatched
+task.claimed
+task.completed
+task.failed
+task.cancelled
+task.timed_out
+
+approval.requested
+approval.granted
+approval.rejected
+
+notification.created
+notification.read
+```
+
+### 25.2 Workflow Architecture
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
 flowchart TD
-    REQUEST["Incoming Request"]
-    FUNCTION["Serverless Function"]
-    PERSIST["Persist Task and Outbox Event"]
+    A["HTTP / MCP / Webhook Request"]
+    U["Application Use Case"]
 
-    RESPONSE["Return Response"]
+    subgraph Database["MongoDB Transaction"]
+        T["Task Record"]
+        O["Outbox Event"]
+    end
 
-    WORKFLOW["Inngest Workflow"]
-    DISPATCH["Dispatch Assistant"]
-    WAIT["Durable Wait"]
+    P["Outbox Publisher"]
+    W["Inngest Workflow"]
+    I["Provider Adapter"]
+    R["Result Handler"]
+    N["Persistent Notification"]
+    S["Scheduled Reconciliation"]
 
-    CALLBACK["Assistant Submits Result"]
-    RESULT["Persist Result and Completion Event"]
-    COMPLETE["Complete Workflow"]
+    A --> U
+    U --> T
+    U --> O
 
-    REQUEST --> FUNCTION --> PERSIST
+    O --> P
+    P --> W
+    W --> I
+    I --> R
+    R --> T
+    R --> N
 
-    PERSIST --> RESPONSE
-    PERSIST --> WORKFLOW
-
-    WORKFLOW --> DISPATCH --> WAIT
-
-    CALLBACK --> RESULT
-    RESULT --> COMPLETE
-
-    WAIT -. Resume on Completion Event .-> COMPLETE
+    S --> O
+    S --> T
 ```
 
-## 24.1 Durable Workflow Responsibilities
+### 25.3 Transactional Outbox
 
-Inngest or an equivalent service handles:
+To reduce the risk of persisted tasks losing their associated
+workflow events:
 
-- Background execution.
-- Event-driven workflows.
-- Scheduled execution.
-- Delayed execution.
-- Event-based waiting.
-- Automatic retries.
-- Timeout handling.
-- Concurrency controls.
-- Failed delivery recovery.
+1. Create or update the business record.
+2. Create an outbox event in the same database transaction.
+3. Commit the transaction.
+4. Publish the event to Inngest.
+5. Mark the outbox event as published.
 
-## 24.2 Transactional Outbox
+If publishing fails, a reconciliation workflow retries the
+unpublished event.
 
-Task creation and dispatch scheduling must not depend on two unrelated successful operations.
+### 25.4 Idempotency
 
-Concur should persist the task and its corresponding outbox event within the same supported database transaction.
+Repeated requests and duplicate events must not create
+unintended duplicate tasks or side effects.
 
-A durable dispatcher processes unpublished events.
+Use:
 
-Scheduled recovery checks ensure that failed or unpublished events can be recovered even when no new user requests arrive.
+- Idempotency keys.
+- Unique database indexes.
+- Conditional state transitions.
+- Workflow step identifiers.
+- Provider request identifiers where supported.
+- Duplicate webhook detection.
 
-## 24.3 Delivery Recovery
+An unknown external dispatch outcome should not automatically
+be treated as a confirmed failure.
 
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
+Reconcile the provider state before repeating potentially
+non-idempotent operations.
 
-flowchart TD
-    PENDING["Pending Outbox Event"]
-    SEND["Attempt Delivery"]
+### 25.5 Workflow Recovery
 
-    CHECK{"Delivery Outcome"}
+Scheduled workflows should detect:
 
-    SENT["Mark Delivered"]
-    UNKNOWN["Reconcile Unknown Outcome"]
-    RETRY["Schedule Retry"]
-    FAILED["Dead Letter / Failed Event"]
+- Unpublished outbox events.
+- Stale tasks.
+- Expired task claims.
+- Interrupted workflows.
+- Unconfirmed provider dispatches.
+- Missing completion results.
 
-    PENDING --> SEND --> CHECK
-
-    CHECK -->|Success| SENT
-    CHECK -->|Unknown| UNKNOWN
-    CHECK -->|Transient Failure| RETRY
-    CHECK -->|Permanent Failure| FAILED
-
-    UNKNOWN -->|Confirmed Delivery| SENT
-    UNKNOWN -->|Safe to Retry| RETRY
-    UNKNOWN -->|Cannot Reconcile| FAILED
-
-    RETRY --> SEND
-```
-
-Retries must use:
-
-- Bounded attempts.
-- Exponential backoff.
-- Idempotency controls.
-- Error classification.
-- Dead-letter handling.
-- Explicit handling of ambiguous dispatch outcomes.
+Recovery must not depend on a user sending another request.
 
 ---
 
-# 25. Database Architecture
+## 26. Monorepo Folder and File Structure
 
-## 25.1 Centralized Cloud Database
-
-MongoDB Atlas remains the authoritative application database.
-
-### Proposed Collections
-
-| Collection | Responsibility |
-|---|---|
-| `users` | User accounts and profiles |
-| `sessions` | User authentication sessions |
-| `accounts` | Authentication provider accounts |
-| `assistants` | Connected assistant profiles |
-| `assistant_credentials` | Encrypted integration credentials |
-| `workspaces` | Personal and project workspaces |
-| `conversations` | Conversation metadata |
-| `messages` | User and assistant messages |
-| `memories` | Shared memory |
-| `memory_versions` | Memory revision history |
-| `tasks` | Task records |
-| `task_results` | Assistant outputs |
-| `approvals` | Human approval requests |
-| `notifications` | User notifications |
-| `activity_logs` | Audit records |
-| `event_subscriptions` | Authorized event subscriptions |
-| `outbox_events` | Pending event deliveries |
-| `processed_events` | Deduplication records |
-
-## 25.2 Conceptual Data Relationships
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
-erDiagram
-    USER ||--o{ ASSISTANT : connects
-    USER ||--o{ WORKSPACE : owns
-    USER ||--o{ NOTIFICATION : receives
-
-    WORKSPACE ||--o{ CONVERSATION : contains
-    WORKSPACE ||--o{ MEMORY : stores
-    WORKSPACE ||--o{ TASK : organizes
-
-    CONVERSATION ||--o{ MESSAGE : contains
-    CONVERSATION ||--o{ TASK : generates
-
-    ASSISTANT ||--o{ TASK : executes
-    ASSISTANT ||--o{ MESSAGE : contributes
-
-    MEMORY ||--o{ MEMORY_VERSION : maintains
-
-    TASK ||--o{ TASK_RESULT : produces
-    TASK ||--o{ APPROVAL : requires
-    TASK ||--o{ ACTIVITY_LOG : generates
-    TASK ||--o{ OUTBOX_EVENT : emits
-```
-
-## 25.3 Local Desktop Storage
-
-The desktop may optionally use SQLite or another appropriate local storage mechanism.
-
-Possible local records:
-
-- Cached conversations.
-- Cached messages.
-- Recent tasks.
-- Pending offline requests.
-- Application preferences.
-- Synchronization checkpoints.
-
-Provider connection credentials must remain in the cloud.
-
-Desktop session credentials must use secure local storage rather than ordinary plaintext cache records.
-
----
-
-# 26. Monorepo Folder and File Structure
-
-Concur uses a pnpm workspace monorepo containing two independently deployable applications.
+Concur uses a pnpm-based monorepo containing three applications
+and reusable shared packages.
 
 ```text
 concur/
 │
 ├── apps/
 │   │
+│   ├── web/
+│   │   ├── public/
+│   │   │   ├── images/
+│   │   │   ├── icons/
+│   │   │   └── logos/
+│   │   │
+│   │   ├── content/
+│   │   │   ├── docs/
+│   │   │   └── changelog/
+│   │   │
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   │   ├── page.tsx
+│   │   │   │   ├── layout.tsx
+│   │   │   │   ├── globals.css
+│   │   │   │   │
+│   │   │   │   ├── features/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── integrations/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── download/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── pricing/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── docs/
+│   │   │   │   │   ├── page.tsx
+│   │   │   │   │   └── [...slug]/
+│   │   │   │   │       └── page.tsx
+│   │   │   │   ├── changelog/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── privacy/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── terms/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── contact/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   │
+│   │   │   │   ├── sitemap.ts
+│   │   │   │   ├── robots.ts
+│   │   │   │   └── opengraph-image.png
+│   │   │   │
+│   │   │   ├── features/
+│   │   │   │   ├── marketing/
+│   │   │   │   │   ├── components/
+│   │   │   │   │   └── sections/
+│   │   │   │   └── downloads/
+│   │   │   │       ├── components/
+│   │   │   │       └── release-manifest.ts
+│   │   │   │
+│   │   │   ├── components/
+│   │   │   ├── config/
+│   │   │   └── lib/
+│   │   │
+│   │   ├── .env.example
+│   │   ├── next.config.ts
+│   │   ├── tsconfig.json
+│   │   └── package.json
+│   │
 │   ├── desktop/
+│   │   ├── public/
 │   │   │
 │   │   ├── src/
 │   │   │   ├── assets/
-│   │   │   │   ├── icons/
-│   │   │   │   └── images/
-│   │   │   │
-│   │   │   ├── components/
-│   │   │   │   ├── ui/
-│   │   │   │   ├── layout/
-│   │   │   │   │   ├── app-sidebar.tsx
-│   │   │   │   │   ├── app-header.tsx
-│   │   │   │   │   └── title-bar.tsx
-│   │   │   │   └── shared/
-│   │   │   │       ├── empty-state.tsx
-│   │   │   │       ├── error-state.tsx
-│   │   │   │       └── loading-state.tsx
 │   │   │   │
 │   │   │   ├── features/
 │   │   │   │   ├── auth/
+│   │   │   │   │   ├── components/
+│   │   │   │   │   ├── hooks/
+│   │   │   │   │   ├── services/
+│   │   │   │   │   └── types.ts
 │   │   │   │   ├── onboarding/
 │   │   │   │   ├── assistants/
 │   │   │   │   ├── conversations/
 │   │   │   │   ├── memory/
 │   │   │   │   ├── tasks/
 │   │   │   │   ├── approvals/
-│   │   │   │   ├── activity/
 │   │   │   │   ├── notifications/
+│   │   │   │   ├── activity/
 │   │   │   │   └── settings/
 │   │   │   │
 │   │   │   ├── routes/
 │   │   │   │   ├── __root.tsx
 │   │   │   │   ├── index.tsx
-│   │   │   │   ├── sign-in.tsx
+│   │   │   │   ├── login.tsx
 │   │   │   │   ├── onboarding.tsx
-│   │   │   │   ├── home.tsx
-│   │   │   │   ├── chat/
-│   │   │   │   │   ├── index.tsx
-│   │   │   │   │   └── $conversationId.tsx
-│   │   │   │   ├── tasks/
-│   │   │   │   │   ├── index.tsx
-│   │   │   │   │   └── $taskId.tsx
-│   │   │   │   ├── memory.tsx
+│   │   │   │   ├── conversations.tsx
 │   │   │   │   ├── assistants.tsx
+│   │   │   │   ├── memory.tsx
+│   │   │   │   ├── tasks.tsx
 │   │   │   │   ├── activity.tsx
+│   │   │   │   ├── notifications.tsx
 │   │   │   │   └── settings.tsx
 │   │   │   │
+│   │   │   ├── components/
 │   │   │   ├── layouts/
-│   │   │   │   ├── auth-layout.tsx
-│   │   │   │   └── workspace-layout.tsx
-│   │   │   │
-│   │   │   ├── hooks/
+│   │   │   │   ├── app-layout.tsx
+│   │   │   │   └── auth-layout.tsx
 │   │   │   │
 │   │   │   ├── services/
-│   │   │   │   ├── auth.service.ts
-│   │   │   │   ├── native.service.ts
-│   │   │   │   ├── notification.service.ts
-│   │   │   │   ├── sync.service.ts
-│   │   │   │   └── update.service.ts
+│   │   │   │   ├── api.ts
+│   │   │   │   ├── auth.ts
+│   │   │   │   └── native.ts
 │   │   │   │
 │   │   │   ├── stores/
 │   │   │   │   ├── app.store.ts
-│   │   │   │   ├── session.store.ts
+│   │   │   │   ├── auth.store.ts
 │   │   │   │   └── preferences.store.ts
 │   │   │   │
 │   │   │   ├── lib/
-│   │   │   │   ├── api-client.ts
 │   │   │   │   ├── query-client.ts
 │   │   │   │   ├── router.ts
 │   │   │   │   └── utils.ts
@@ -1977,118 +1757,71 @@ concur/
 │   │   │   │
 │   │   │   ├── App.tsx
 │   │   │   ├── main.tsx
-│   │   │   ├── globals.css
-│   │   │   └── vite-env.d.ts
+│   │   │   └── globals.css
 │   │   │
 │   │   ├── src-tauri/
 │   │   │   ├── capabilities/
 │   │   │   │   └── default.json
 │   │   │   ├── icons/
-│   │   │   ├── migrations/
 │   │   │   ├── src/
 │   │   │   │   ├── commands/
 │   │   │   │   │   ├── mod.rs
 │   │   │   │   │   ├── auth.rs
 │   │   │   │   │   ├── files.rs
-│   │   │   │   │   └── window.rs
+│   │   │   │   │   └── system.rs
+│   │   │   │   │
 │   │   │   │   ├── storage/
 │   │   │   │   │   ├── mod.rs
-│   │   │   │   │   ├── cache.rs
-│   │   │   │   │   └── credentials.rs
+│   │   │   │   │   ├── secure.rs
+│   │   │   │   │   └── cache.rs
+│   │   │   │   │
 │   │   │   │   ├── shortcuts.rs
 │   │   │   │   ├── tray.rs
 │   │   │   │   ├── notifications.rs
 │   │   │   │   ├── lib.rs
 │   │   │   │   └── main.rs
+│   │   │   │
 │   │   │   ├── build.rs
 │   │   │   ├── Cargo.toml
 │   │   │   ├── Cargo.lock
 │   │   │   └── tauri.conf.json
 │   │   │
-│   │   ├── public/
-│   │   ├── tests/
 │   │   ├── .env.example
-│   │   ├── components.json
 │   │   ├── index.html
 │   │   ├── vite.config.ts
 │   │   ├── tsconfig.json
 │   │   └── package.json
 │   │
-│   └── web/
-│       │
-│       ├── public/
-│       │   ├── images/
-│       │   ├── logos/
-│       │   ├── screenshots/
-│       │   └── demos/
-│       │
-│       ├── content/
-│       │   ├── docs/
-│       │   └── changelog/
-│       │
+│   └── cloud/
 │       ├── src/
-│       │   │
 │       │   ├── app/
-│       │   │   │
-│       │   │   ├── (marketing)/
-│       │   │   │   ├── layout.tsx
-│       │   │   │   ├── page.tsx
-│       │   │   │   ├── features/
-│       │   │   │   │   └── page.tsx
-│       │   │   │   ├── integrations/
-│       │   │   │   │   └── page.tsx
-│       │   │   │   ├── pricing/
-│       │   │   │   │   └── page.tsx
-│       │   │   │   ├── download/
-│       │   │   │   │   └── page.tsx
-│       │   │   │   ├── privacy/
-│       │   │   │   │   └── page.tsx
-│       │   │   │   └── terms/
-│       │   │   │       └── page.tsx
-│       │   │   │
-│       │   │   ├── (auth)/
-│       │   │   │   ├── layout.tsx
-│       │   │   │   ├── sign-in/
-│       │   │   │   │   └── page.tsx
-│       │   │   │   ├── sign-up/
-│       │   │   │   │   └── page.tsx
-│       │   │   │   └── desktop-authorize/
-│       │   │   │       └── page.tsx
-│       │   │   │
-│       │   │   ├── (resources)/
-│       │   │   │   ├── docs/
-│       │   │   │   │   ├── page.tsx
-│       │   │   │   │   └── [...slug]/
-│       │   │   │   │       └── page.tsx
-│       │   │   │   └── changelog/
-│       │   │   │       └── page.tsx
+│       │   │   ├── layout.tsx
 │       │   │   │
 │       │   │   ├── api/
 │       │   │   │   ├── auth/
 │       │   │   │   │   └── [...all]/
 │       │   │   │   │       └── route.ts
 │       │   │   │   ├── desktop/
-│       │   │   │   │   ├── token/
-│       │   │   │   │   │   └── route.ts
-│       │   │   │   │   └── releases/
+│       │   │   │   │   └── token/
 │       │   │   │   │       └── route.ts
+│       │   │   │   ├── users/
+│       │   │   │   │   └── route.ts
+│       │   │   │   ├── workspaces/
+│       │   │   │   │   └── route.ts
 │       │   │   │   ├── assistants/
 │       │   │   │   │   ├── route.ts
-│       │   │   │   │   └── [assistantId]/
+│       │   │   │   │   └── [id]/
 │       │   │   │   │       └── route.ts
 │       │   │   │   ├── conversations/
 │       │   │   │   │   ├── route.ts
-│       │   │   │   │   └── [conversationId]/
-│       │   │   │   │       ├── route.ts
+│       │   │   │   │   └── [id]/
 │       │   │   │   │       └── messages/
 │       │   │   │   │           └── route.ts
 │       │   │   │   ├── memory/
-│       │   │   │   │   ├── route.ts
-│       │   │   │   │   └── [memoryId]/
-│       │   │   │   │       └── route.ts
+│       │   │   │   │   └── route.ts
 │       │   │   │   ├── tasks/
 │       │   │   │   │   ├── route.ts
-│       │   │   │   │   └── [taskId]/
+│       │   │   │   │   └── [id]/
 │       │   │   │   │       └── route.ts
 │       │   │   │   ├── approvals/
 │       │   │   │   │   └── route.ts
@@ -2108,124 +1841,35 @@ concur/
 │       │   │   │   └── health/
 │       │   │   │       └── route.ts
 │       │   │   │
-│       │   │   ├── layout.tsx
-│       │   │   ├── globals.css
-│       │   │   ├── sitemap.ts
-│       │   │   ├── robots.ts
-│       │   │   ├── opengraph-image.tsx
-│       │   │   ├── error.tsx
-│       │   │   └── not-found.tsx
-│       │   │
-│       │   ├── features/
-│       │   │   ├── marketing/
-│       │   │   │   └── components/
-│       │   │   │       ├── hero.tsx
-│       │   │   │       ├── assistant-integrations.tsx
-│       │   │   │       ├── product-preview.tsx
-│       │   │   │       ├── how-it-works.tsx
-│       │   │   │       ├── use-cases.tsx
-│       │   │   │       ├── pricing-section.tsx
-│       │   │   │       ├── faq.tsx
-│       │   │   │       └── download-cta.tsx
-│       │   │   ├── downloads/
-│       │   │   │   ├── components/
-│       │   │   │   │   ├── download-button.tsx
-│       │   │   │   │   ├── platform-selector.tsx
-│       │   │   │   │   └── release-information.tsx
-│       │   │   │   └── utils/
-│       │   │   │       └── detect-platform.ts
 │       │   │   └── auth/
-│       │   │
-│       │   ├── components/
-│       │   │   ├── ui/
-│       │   │   ├── layout/
-│       │   │   │   ├── navbar.tsx
-│       │   │   │   └── footer.tsx
-│       │   │   └── shared/
+│       │   │       └── authorize/
+│       │   │           └── page.tsx
 │       │   │
 │       │   ├── modules/
 │       │   │   ├── auth/
-│       │   │   │   ├── auth.config.ts
-│       │   │   │   ├── auth.service.ts
-│       │   │   │   ├── desktop-auth.service.ts
-│       │   │   │   ├── auth.policy.ts
-│       │   │   │   └── index.ts
-│       │   │   │
 │       │   │   ├── users/
-│       │   │   │   ├── user.entity.ts
-│       │   │   │   ├── user.repository.ts
-│       │   │   │   ├── user.service.ts
-│       │   │   │   └── index.ts
-│       │   │   │
 │       │   │   ├── workspaces/
 │       │   │   ├── assistants/
-│       │   │   │   ├── assistant.entity.ts
-│       │   │   │   ├── assistant.repository.ts
-│       │   │   │   ├── assistant.service.ts
-│       │   │   │   ├── assistant.policy.ts
-│       │   │   │   ├── assistant.events.ts
-│       │   │   │   └── index.ts
-│       │   │   │
 │       │   │   ├── conversations/
-│       │   │   │   ├── conversation.entity.ts
-│       │   │   │   ├── conversation.repository.ts
-│       │   │   │   ├── conversation.service.ts
-│       │   │   │   ├── message.entity.ts
-│       │   │   │   ├── message.repository.ts
-│       │   │   │   ├── message.service.ts
-│       │   │   │   └── index.ts
-│       │   │   │
 │       │   │   ├── memory/
-│       │   │   │   ├── memory.entity.ts
-│       │   │   │   ├── memory.repository.ts
-│       │   │   │   ├── memory.service.ts
-│       │   │   │   ├── memory.policy.ts
-│       │   │   │   ├── memory.versioning.ts
-│       │   │   │   ├── memory.events.ts
-│       │   │   │   └── index.ts
-│       │   │   │
 │       │   │   ├── tasks/
-│       │   │   │   ├── task.entity.ts
-│       │   │   │   ├── task.repository.ts
-│       │   │   │   ├── task.service.ts
-│       │   │   │   ├── task.transitions.ts
-│       │   │   │   ├── task.policy.ts
-│       │   │   │   ├── task.events.ts
-│       │   │   │   └── index.ts
-│       │   │   │
 │       │   │   ├── orchestration/
-│       │   │   │   ├── orchestration.service.ts
-│       │   │   │   ├── assistant-router.ts
-│       │   │   │   ├── task-dispatcher.ts
-│       │   │   │   ├── collaboration.service.ts
-│       │   │   │   ├── routing.policy.ts
-│       │   │   │   └── delegation.policy.ts
-│       │   │   │
 │       │   │   ├── approvals/
 │       │   │   ├── notifications/
 │       │   │   └── activity/
 │       │   │
 │       │   ├── integrations/
-│       │   │   ├── releases/
-│       │   │   │   ├── release.service.ts
-│       │   │   │   ├── release.types.ts
-│       │   │   │   └── release-provider.interface.ts
 │       │   │   └── providers/
 │       │   │       ├── provider.interface.ts
-│       │   │       ├── provider.types.ts
 │       │   │       ├── provider.registry.ts
 │       │   │       ├── openai/
-│       │   │       │   ├── openai.adapter.ts
-│       │   │       │   ├── openai.events.ts
-│       │   │       │   └── openai.schemas.ts
+│       │   │       │   ├── openai.provider.ts
+│       │   │       │   └── openai.config.ts
 │       │   │       ├── grok/
-│       │   │       │   ├── grok.adapter.ts
-│       │   │       │   ├── grok.webhook.ts
-│       │   │       │   └── grok.schemas.ts
+│       │   │       │   ├── grok.provider.ts
+│       │   │       │   └── grok.config.ts
 │       │   │       ├── openbot/
-│       │   │       │   └── openbot.adapter.ts
 │       │   │       └── generic/
-│       │   │           └── generic.adapter.ts
 │       │   │
 │       │   ├── mcp/
 │       │   │   ├── server.ts
@@ -2234,20 +1878,16 @@ concur/
 │       │   │   ├── authorize.ts
 │       │   │   ├── tool-registry.ts
 │       │   │   ├── events/
-│       │   │   │   ├── event-registry.ts
-│       │   │   │   ├── subscription.service.ts
-│       │   │   │   └── event-delivery.ts
 │       │   │   └── tools/
-│       │   │       ├── assistant.tools.ts
-│       │   │       ├── conversation.tools.ts
+│       │   │       ├── context.tools.ts
 │       │   │       ├── memory.tools.ts
+│       │   │       ├── assistant.tools.ts
 │       │   │       ├── task.tools.ts
 │       │   │       └── approval.tools.ts
 │       │   │
 │       │   ├── workflows/
 │       │   │   ├── client.ts
 │       │   │   ├── events.ts
-│       │   │   ├── registry.ts
 │       │   │   └── functions/
 │       │   │       ├── dispatch-task.ts
 │       │   │       ├── deliver-message.ts
@@ -2260,67 +1900,68 @@ concur/
 │       │   │
 │       │   ├── infrastructure/
 │       │   │   ├── database/
-│       │   │   │   ├── mongodb.ts
+│       │   │   │   └── index.ts
+│       │   │   ├── mongodb/
+│       │   │   │   ├── client.ts
 │       │   │   │   ├── collections.ts
 │       │   │   │   ├── indexes.ts
-│       │   │   │   └── repositories/
+│       │   │   │   └── transaction.ts
 │       │   │   ├── events/
-│       │   │   │   ├── event-dispatcher.ts
-│       │   │   │   ├── event.types.ts
 │       │   │   │   ├── outbox.repository.ts
-│       │   │   │   └── idempotency.service.ts
+│       │   │   │   └── event-publisher.ts
 │       │   │   ├── security/
 │       │   │   │   ├── encryption.ts
 │       │   │   │   ├── credentials.ts
-│       │   │   │   ├── rate-limit.ts
-│       │   │   │   └── webhook-verification.ts
+│       │   │   │   └── rate-limit.ts
 │       │   │   ├── storage/
+│       │   │   │   └── s3.client.ts
 │       │   │   └── observability/
+│       │   │       ├── logger.ts
+│       │   │       └── sentry.ts
 │       │   │
 │       │   ├── composition/
-│       │   │   └── services.ts
+│       │   │   ├── container.ts
+│       │   │   └── repositories.ts
+│       │   │
 │       │   ├── config/
-│       │   │   ├── env.ts
-│       │   │   ├── site.config.ts
-│       │   │   └── feature-flags.ts
-│       │   ├── lib/
+│       │   │   └── env.ts
+│       │   │
 │       │   └── shared/
+│       │       ├── errors/
+│       │       ├── types/
+│       │       ├── events/
+│       │       └── utils/
 │       │
 │       ├── tests/
+│       │   ├── integration/
+│       │   └── fixtures/
+│       │
 │       ├── .env.example
-│       ├── components.json
 │       ├── next.config.ts
 │       ├── tsconfig.json
-│       ├── vercel.json
 │       └── package.json
 │
 ├── packages/
-│   │
 │   ├── contracts/
 │   │   ├── src/
-│   │   │   ├── assistant.types.ts
-│   │   │   ├── conversation.types.ts
-│   │   │   ├── memory.types.ts
-│   │   │   ├── task.types.ts
-│   │   │   ├── event.types.ts
-│   │   │   ├── release.types.ts
 │   │   │   ├── schemas/
+│   │   │   ├── types/
+│   │   │   ├── events/
 │   │   │   └── index.ts
 │   │   └── package.json
 │   │
 │   ├── api-client/
 │   │   ├── src/
 │   │   │   ├── client.ts
-│   │   │   ├── assistants.ts
-│   │   │   ├── conversations.ts
-│   │   │   ├── memory.ts
-│   │   │   ├── tasks.ts
+│   │   │   ├── errors.ts
+│   │   │   ├── endpoints/
 │   │   │   └── index.ts
 │   │   └── package.json
 │   │
 │   ├── ui/
 │   │   ├── src/
 │   │   │   ├── components/
+│   │   │   ├── hooks/
 │   │   │   ├── styles/
 │   │   │   ├── tokens/
 │   │   │   └── index.ts
@@ -2334,102 +1975,142 @@ concur/
 ├── docs/
 │   ├── concept.md
 │   ├── architecture.md
-│   ├── design-system.md
-│   ├── integrations.md
-│   ├── security.md
-│   ├── contributing.md
+│   ├── development.md
+│   ├── deployment.md
 │   └── adr/
-│
-├── scripts/
-│   ├── create-indexes.ts
-│   └── seed.ts
 │
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml
 │       ├── security.yml
 │       ├── deploy-web.yml
+│       ├── deploy-cloud.yml
 │       └── release-desktop.yml
 │
-├── .gitignore
 ├── compose.yaml
 ├── pnpm-workspace.yaml
 ├── pnpm-lock.yaml
 ├── turbo.json
 ├── package.json
+├── .gitignore
 └── README.md
 ```
 
 This structure represents the intended architectural boundaries.
 
-Not every module or file needs to be implemented before releasing the MVP.
+Modules should be created incrementally as features are
+implemented. Empty layers and speculative abstractions are
+not required during initial development.
+
+### 26.1 Individual Business Module Example
+
+```text
+modules/tasks/
+│
+├── domain/
+│   ├── entities/
+│   │   └── task.entity.ts
+│   ├── repositories/
+│   │   └── task.repository.ts
+│   ├── events/
+│   │   └── task.events.ts
+│   └── task-status.ts
+│
+├── application/
+│   ├── use-cases/
+│   │   ├── create-task.use-case.ts
+│   │   ├── get-task.use-case.ts
+│   │   ├── claim-task.use-case.ts
+│   │   ├── complete-task.use-case.ts
+│   │   └── cancel-task.use-case.ts
+│   └── ports/
+│       └── task-dispatcher.ts
+│
+├── infrastructure/
+│   ├── mongodb-task.repository.ts
+│   └── task.mapper.ts
+│
+├── tests/
+│   └── create-task.test.ts
+│
+└── index.ts
+```
 
 ---
 
-# 27. Folder Responsibilities
+## 27. Shared Package Responsibilities
 
-| Directory | Responsibility |
-|---|---|
-| `apps/desktop` | Native Tauri desktop application |
-| `apps/web` | Public website and serverless cloud backend |
-| `apps/web/src/app` | Next.js pages, layouts, and API entry points |
-| `apps/web/src/features` | Public website feature implementations |
-| `apps/web/src/modules` | Backend business logic |
-| `apps/web/src/integrations` | External provider implementations |
-| `apps/web/src/mcp` | MCP transport, authorization, tools, and events |
-| `apps/web/src/workflows` | Durable asynchronous workflows |
-| `apps/web/src/infrastructure` | Database, storage, security, and infrastructure |
-| `packages/contracts` | Shared DTOs, types, and validation schemas |
-| `packages/api-client` | Shared platform-independent API client |
-| `packages/ui` | Reusable UI primitives and design tokens |
-| `packages/config` | Shared development configuration |
-| `docs` | Technical and product documentation |
-| `.github/workflows` | CI/CD and release automation |
+### 27.1 `packages/contracts`
 
-## 27.1 Dependency Rules
+Contains shared:
 
-- Desktop code communicates with the cloud through authorized interfaces.
-- Route handlers validate requests and invoke module services.
-- MCP tools invoke the same services as HTTP API routes.
-- Modules expose public interfaces.
-- Repository interfaces belong to business modules.
-- Repository implementations belong to infrastructure.
-- Provider-specific logic belongs to integration adapters.
-- Durable workflow handlers invoke application services.
-- Shared packages must not expose server-only infrastructure to clients.
-- Frontend applications must not import database credentials or privileged backend code.
-- Cross-module access occurs through public interfaces or explicit events.
-- Sensitive environment variables remain server-side.
+- API request schemas.
+- API response schemas.
+- TypeScript types.
+- Validation schemas.
+- Public event definitions.
 
-## 27.2 Shared UI Strategy
+This package must not import backend infrastructure.
 
-Shadcn UI should be used across both applications.
+### 27.2 `packages/api-client`
 
-The shared UI package may contain:
+Contains:
 
+- Typed HTTP requests.
+- Authentication token handling interfaces.
+- API endpoint definitions.
+- Response validation.
+- API error normalization.
+
+Used primarily by the desktop application.
+
+The public marketing website does not require this package.
+
+### 27.3 `packages/ui`
+
+Contains:
+
+- Reusable UI components.
 - Design tokens.
 - Typography.
-- Color variables.
-- Button primitives.
-- Inputs.
+- Buttons.
+- Forms.
 - Dialogs.
-- Cards.
-- Icons.
-- Common accessibility utilities.
+- Common visual primitives.
 
-Website-specific marketing components remain in `apps/web`.
+Components must remain compatible with both Next.js and
+React/Vite.
 
-Desktop-specific components remain in `apps/desktop`.
+Privileged desktop commands, cloud authentication services,
+and backend infrastructure do not belong in this package.
 
-Only components that are genuinely reusable across both applications should be extracted.
+### 27.4 `packages/config`
 
-Native Tauri functionality and Next.js-specific functionality should not be embedded into shared UI primitives.
+Contains shared:
+
+- TypeScript configurations.
+- ESLint configurations.
+- Formatting conventions.
+
+### 27.5 Dependency Rules
+
+| Package | Allowed Consumers |
+|---|---|
+| `@concur/contracts` | Desktop, Cloud, API Client |
+| `@concur/api-client` | Desktop |
+| `@concur/ui` | Desktop, Web |
+| `@concur/config` | All applications and packages |
+
+Applications should not directly import source files from
+other applications.
 
 ---
 
-# 28. Monorepo Configuration Boilerplate
+## 28. Monorepo Configuration
 
-## 28.1 pnpm-workspace.yaml
+### 28.1 Workspace Configuration
+
+`pnpm-workspace.yaml`
 
 ```yaml
 packages:
@@ -2437,17 +2118,22 @@ packages:
   - "packages/*"
 ```
 
-## 28.2 Root package.json
+### 28.2 Root Package Configuration
+
+`package.json`
 
 ```json
 {
   "name": "concur",
   "private": true,
   "scripts": {
-    "dev:desktop": "pnpm --filter @concur/desktop tauri dev",
     "dev:web": "pnpm --filter @concur/web dev",
-    "build:desktop": "pnpm --filter @concur/desktop tauri build",
+    "dev:cloud": "pnpm --filter @concur/cloud dev",
+    "dev:desktop": "pnpm --filter @concur/desktop tauri dev",
+    "dev:desktop:ui": "pnpm --filter @concur/desktop dev",
     "build:web": "pnpm --filter @concur/web build",
+    "build:cloud": "pnpm --filter @concur/cloud build",
+    "build:desktop": "pnpm --filter @concur/desktop tauri build",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test"
@@ -2455,9 +2141,75 @@ packages:
 }
 ```
 
-A specific pnpm version should be pinned during project initialization.
+### 28.3 Application Package Names
 
-## 28.3 Desktop package.json
+```text
+@concur/web
+@concur/desktop
+@concur/cloud
+```
+
+### 28.4 Shared Package Names
+
+```text
+@concur/contracts
+@concur/api-client
+@concur/ui
+@concur/config
+```
+
+Applications consume local packages using pnpm workspace
+dependencies.
+
+Example:
+
+```json
+{
+  "dependencies": {
+    "@concur/contracts": "workspace:*",
+    "@concur/api-client": "workspace:*",
+    "@concur/ui": "workspace:*"
+  }
+}
+```
+
+Turborepo can be introduced for build caching and task
+orchestration when the repository grows.
+
+---
+
+## 29. Desktop Application Configuration
+
+### 29.1 Vite Configuration
+
+`apps/desktop/vite.config.ts`
+
+```typescript
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+
+  clearScreen: false,
+
+  server: {
+    port: 1420,
+    strictPort: true,
+
+    watch: {
+      ignored: ["**/src-tauri/**"],
+    },
+  },
+});
+```
+
+Additional plugins, aliases, and shared package configuration
+should be introduced as required.
+
+### 29.2 Desktop Package Scripts
+
+`apps/desktop/package.json`
 
 ```json
 {
@@ -2465,46 +2217,43 @@ A specific pnpm version should be pinned during project initialization.
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit"
   }
 }
 ```
 
-## 28.4 Web package.json
+### 29.3 Desktop Environment Variables
 
-```json
-{
-  "name": "@concur/web",
-  "private": true,
-  "scripts": {
-    "dev": "next dev --port 3000",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
-  }
-}
+`apps/desktop/.env.example`
+
+```env
+VITE_CONCUR_API_URL=http://localhost:3001/api
+VITE_CONCUR_CLOUD_URL=http://localhost:3001
+VITE_CONCUR_WEBSITE_URL=http://localhost:3000
 ```
 
-These are configuration boilerplates.
+Variables prefixed with `VITE_` are exposed to frontend code.
 
-Dependencies, package versions, and generated framework configuration should be added during project initialization.
+Never place the following in desktop environment variables:
 
----
+- MongoDB credentials.
+- Authentication signing secrets.
+- OAuth client secrets.
+- Provider service credentials.
+- Storage service credentials.
+- Inngest signing keys.
 
-# 29. Desktop Configuration
+### 29.4 Tauri Configuration
 
-## 29.1 Tauri Configuration Boilerplate
+Relevant configuration in:
 
 `apps/desktop/src-tauri/tauri.conf.json`
 
 ```json
 {
-  "$schema": "https://schema.tauri.app/config/2",
   "productName": "Concur",
   "version": "0.1.0",
   "identifier": "com.concur.desktop",
@@ -2513,82 +2262,39 @@ Dependencies, package versions, and generated framework configuration should be 
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist"
-  },
-  "app": {
-    "windows": [
-      {
-        "label": "main",
-        "title": "Concur",
-        "width": 1200,
-        "height": 800,
-        "minWidth": 800,
-        "minHeight": 600,
-        "resizable": true
-      }
-    ]
-  },
-  "bundle": {
-    "active": true,
-    "targets": "all"
   }
 }
 ```
 
-The application identifier is provisional and should be finalized before distribution.
+This is a configuration excerpt, not the complete production
+Tauri configuration.
 
-Additional security configuration, plugin permissions, installer settings, signing, Content Security Policy, and updater configuration must be added before production distribution.
+Window settings, security policies, capabilities, bundle
+configuration, icons, and updater configuration should be
+defined separately.
 
-## 29.2 Vite Configuration Boilerplate
+### 29.5 Native Desktop Responsibilities
 
-`apps/desktop/vite.config.ts`
+Rust and Tauri handle:
 
-```typescript
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import { fileURLToPath } from "node:url";
+- Native window management.
+- System tray.
+- Global shortcuts.
+- Secure storage.
+- Local file selection.
+- Native notifications.
+- Application updates.
+- Authorized filesystem interactions.
 
-export default defineConfig({
-  plugins: [react()],
+React handles the primary user interface.
 
-  resolve: {
-    alias: {
-      "@": fileURLToPath(
-        new URL("./src", import.meta.url)
-      )
-    }
-  },
-
-  clearScreen: false,
-
-  server: {
-    port: 1420,
-    strictPort: true,
-    watch: {
-      ignored: ["**/src-tauri/**"]
-    }
-  }
-});
-```
-
-## 29.3 Desktop Environment Variables
-
-`apps/desktop/.env.example`
-
-```env
-VITE_CONCUR_API_URL=http://localhost:3000/api
-VITE_CONCUR_WEB_URL=http://localhost:3000
-VITE_APP_ENV=development
-```
-
-Vite environment variables exposed to the frontend are public application configuration.
-
-Sensitive secrets must never be stored in frontend environment variables.
+Cloud business logic remains in `apps/cloud`.
 
 ---
 
-# 30. Next.js Configuration
+## 30. Web and Cloud Configuration
 
-## 30.1 Next.js Configuration Boilerplate
+### 30.1 Static Website Configuration
 
 `apps/web/next.config.ts`
 
@@ -2596,1078 +2302,1653 @@ Sensitive secrets must never be stored in frontend environment variables.
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  transpilePackages: [
-    "@concur/contracts",
-    "@concur/api-client",
-    "@concur/ui"
-  ]
+  output: "export",
+
+  images: {
+    unoptimized: true,
+  },
+
+  transpilePackages: ["@concur/ui"],
 };
 
 export default nextConfig;
 ```
 
-The Next.js application must retain its server runtime capabilities.
-
-Do not configure the entire Next.js application using `output: "export"` because the application includes server-side APIs, authentication, MCP endpoints, and webhook handlers.
-
-## 30.2 Vercel Project Configuration
+Static build output:
 
 ```text
-Project Name: Concur Web
-
-Framework: Next.js
-
-Root Directory: apps/web
-
-Deployment:
-- Public website
-- Authentication
-- Cloud REST API
-- Remote MCP gateway
-- Webhook handlers
-- Inngest endpoint
+apps/web/out/
 ```
 
-Ensure workspace packages outside the application directory are included in the monorepo build.
+Dynamic documentation routes must be generated at build time
+using compatible static generation methods.
 
-## 30.3 Web Environment Variables
+Features requiring a request-time Next.js server must not
+be used in this application.
+
+### 30.2 Website Package Scripts
+
+`apps/web/package.json`
+
+```json
+{
+  "name": "@concur/web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "typecheck": "tsc --noEmit"
+  }
+}
+```
+
+### 30.3 Website Environment Variables
 
 `apps/web/.env.example`
 
 ```env
+NEXT_PUBLIC_WEBSITE_URL=http://localhost:3000
+NEXT_PUBLIC_RELEASE_MANIFEST_URL=
+NEXT_PUBLIC_DOWNLOADS_BASE_URL=
+```
+
+Only public configuration is stored in this application.
+
+No application database URL, session secret, provider
+credentials, or protected cloud API configuration is needed.
+
+### 30.4 Cloud Backend Configuration
+
+`apps/cloud/next.config.ts`
+
+```typescript
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  transpilePackages: ["@concur/contracts"],
+};
+
+export default nextConfig;
+```
+
+The cloud application does not use static export.
+
+It requires a serverless runtime for:
+
+- HTTP requests.
+- Authentication.
+- MCP tools.
+- Webhooks.
+- Database operations.
+- Workflow invocation.
+
+### 30.5 Cloud Package Scripts
+
+`apps/cloud/package.json`
+
+```json
+{
+  "name": "@concur/cloud",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "typecheck": "tsc --noEmit"
+  }
+}
+```
+
+### 30.6 Cloud Environment Variables
+
+`apps/cloud/.env.example`
+
+```env
 # Application
 NODE_ENV=development
-APP_URL=http://localhost:3000
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+APP_URL=http://localhost:3001
+WEBSITE_URL=http://localhost:3000
 
 # Database
 MONGODB_URI=mongodb://localhost:27017/?replicaSet=rs0&directConnection=true
 MONGODB_DATABASE=concur
 
 # Authentication
+BETTER_AUTH_URL=http://localhost:3001
 BETTER_AUTH_SECRET=
-BETTER_AUTH_URL=http://localhost:3000
 
-# Google OAuth
+# Optional OAuth integration
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-# Durable Execution
+# Credential encryption
+CREDENTIAL_ENCRYPTION_KEY=
+
+# Durable workflows
 INNGEST_EVENT_KEY=
 INNGEST_SIGNING_KEY=
 
-# Development Encryption
-CREDENTIALS_ENCRYPTION_KEY=
-
-# Object Storage
-STORAGE_ENDPOINT=
-STORAGE_REGION=
-STORAGE_BUCKET=
-STORAGE_ACCESS_KEY_ID=
-STORAGE_SECRET_ACCESS_KEY=
-
-# Desktop Release Distribution
-RELEASES_BASE_URL=
-RELEASE_MANIFEST_URL=
+# Object storage
+S3_ENDPOINT=
+S3_REGION=
+S3_BUCKET=
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
 
 # Observability
 SENTRY_DSN=
 LOG_LEVEL=info
 ```
 
-User-specific assistant credentials, webhook keys, callback signing secrets, and authorized event subscriptions must not be stored as global environment variables.
+These are proposed configuration variables.
 
-They must be securely stored and associated with the corresponding user and assistant connection.
+Specific requirements depend on the selected authentication,
+workflow, storage, and provider implementations.
 
-Production credential encryption should use appropriate managed key storage and rotation mechanisms.
+Production secrets must be stored in managed deployment
+environment variables or a dedicated secret manager.
+
+### 30.7 Deployment Separation
+
+The website and cloud backend use separate Vercel projects.
+
+| Project | Root Directory | Runtime |
+|---|---|---|
+| Concur Web | `apps/web` | Static hosting |
+| Concur Cloud | `apps/cloud` | Serverless functions |
+
+Suggested domain structure:
+
+```text
+concur.example          -> Static website
+api.concur.example      -> Cloud application
+downloads.concur.example -> Public release assets
+```
+
+Domains are illustrative.
 
 ---
 
-# 31. Local Development Architecture
+## 31. Local Development Environment
+
+### 31.1 Local Architecture
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
 flowchart TD
-    BROWSER["Browser"]
+    DEV["Developer"]
 
-    DESKTOP["Tauri Desktop Dev App<br/>Port 1420"]
+    DEV --> WEB["Static Website :3000"]
+    DEV --> DESK["Tauri Desktop Window"]
+    DEV --> CLOUD["Cloud API :3001"]
 
-    WEB["Next.js Web and Cloud App<br/>Port 3000"]
+    DESK <--> VITE["Vite Dev Server :1420"]
+    VITE <--> CLOUD
 
-    MONGO[("Docker MongoDB<br/>Port 27017")]
-
-    INNGEST["Inngest Development Server"]
-
-    TUNNEL["Authorized Public HTTPS Tunnel"]
-
-    BOTS["External AI Assistants"]
-
-    BROWSER <--> WEB
-    DESKTOP <--> WEB
-
-    WEB <--> MONGO
-    WEB <--> INNGEST
-
-    BOTS <--> TUNNEL
-    TUNNEL <--> WEB
+    CLOUD <--> DB[("MongoDB :27017")]
+    CLOUD <--> ING["Inngest Dev Server"]
 ```
 
-## 31.1 Docker Compose Boilerplate
+### 31.2 Local Development Ports
 
-Local MongoDB should support replica-set transactions when testing the transactional outbox.
+| Service | Port |
+|---|---:|
+| Public website | 3000 |
+| Cloud backend | 3001 |
+| Desktop Vite development server | 1420 |
+| MongoDB | 27017 |
+| Inngest development server | 8288 |
 
-`compose.yaml`
+The public website may run independently of all application
+infrastructure.
 
-```yaml
-services:
-  mongodb:
-    image: mongo:8
-    container_name: concur-mongodb
-    command:
-      - mongod
-      - --replSet
-      - rs0
-      - --bind_ip_all
-    ports:
-      - "127.0.0.1:27017:27017"
-    environment:
-      MONGO_INITDB_DATABASE: concur
-    volumes:
-      - mongodb_data:/data/db
-    restart: unless-stopped
+### 31.3 Development Requirements
 
-volumes:
-  mongodb_data:
-```
+- Node.js.
+- pnpm.
+- Rust toolchain.
+- Cargo.
+- Tauri system dependencies.
+- Git.
+- Docker Desktop or Docker Engine for local infrastructure.
 
-Start MongoDB:
+For Windows:
 
-```bash
-docker compose up -d
-```
+- Microsoft C++ Build Tools.
+- Microsoft Edge WebView2 Runtime.
+- Rust MSVC toolchain.
 
-After MongoDB is ready, initialize the local replica set once:
+### 31.4 Install Dependencies
 
-```bash
-docker compose exec mongodb mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
-```
-
-This configuration is for isolated local development only.
-
-Production databases must enforce authentication, network access restrictions, backups, monitoring, and encryption.
-
-## 31.2 Running the Applications
-
-Install workspace dependencies:
+From the repository root:
 
 ```bash
 pnpm install
 ```
 
-Start the public website and cloud backend:
+### 31.5 Run the Public Website
 
 ```bash
 pnpm dev:web
 ```
 
-Start the desktop application:
+Open:
+
+```text
+http://localhost:3000
+```
+
+No backend or database is required.
+
+### 31.6 Run the Cloud Backend
+
+Start configured local infrastructure:
+
+```bash
+docker compose up -d
+```
+
+Initialize the local MongoDB replica set if it is not
+initialized automatically.
+
+The replica set is required for transaction-dependent
+features such as the transactional outbox.
+
+Start the cloud backend:
+
+```bash
+pnpm dev:cloud
+```
+
+Health endpoint:
+
+```text
+http://localhost:3001/api/health
+```
+
+Start the Inngest development server separately when
+testing durable workflows.
+
+### 31.7 Run the Native Desktop Application
+
+From the repository root:
 
 ```bash
 pnpm dev:desktop
 ```
 
-Run the Inngest development environment separately according to the installed SDK and development tooling.
+Alternatively:
 
-External cloud-hosted assistants require an authorized, reachable HTTPS MCP endpoint for integration testing.
+```bash
+cd apps/desktop
+pnpm tauri dev
+```
+
+This starts the Vite development server and opens the native
+Tauri desktop window.
+
+Native functionality is available for testing.
+
+### 31.8 Run the Desktop UI Only
+
+```bash
+pnpm dev:desktop:ui
+```
+
+Open:
+
+```text
+http://localhost:1420
+```
+
+This is useful for:
+
+- UI development.
+- Layout testing.
+- Component development.
+- Styling.
+- Mocked interactions.
+
+Native Tauri commands require the actual Tauri runtime or
+development mocks.
+
+### 31.9 Full Application Development
+
+Terminal 1:
+
+```bash
+docker compose up -d
+```
+
+Terminal 2:
+
+```bash
+pnpm dev:cloud
+```
+
+Terminal 3:
+
+```bash
+pnpm dev:desktop
+```
+
+Additional terminal, when needed:
+
+```bash
+pnpm dev:web
+```
+
+Run an Inngest development process when testing workflow
+execution.
+
+The marketing website is optional during desktop development.
+
+### 31.10 Production Builds
+
+Website:
+
+```bash
+pnpm build:web
+```
+
+Cloud backend:
+
+```bash
+pnpm build:cloud
+```
+
+Desktop installers:
+
+```bash
+pnpm build:desktop
+```
+
+Tauri build artifacts are typically generated under the
+Rust target directory's release bundle output.
 
 ---
 
-# 32. Authentication Architecture
+## 32. Authentication and Authorization
 
-Concur maintains three distinct authentication boundaries:
+Authentication is initiated through the desktop application
+and processed by the cloud backend.
 
-1. User authentication.
-2. Desktop application session authentication.
-3. Connected assistant authentication.
+The static website does not participate in authentication.
 
-## 32.1 User Authentication
+### 32.1 Authentication Responsibilities
 
-Better Auth handles the web application's user authentication.
+Desktop:
 
-Supported login methods may include:
+- Sign-in interface.
+- Sign-out interface.
+- Authentication state.
+- Secure session credential storage.
+- Opening supported browser authorization flows.
 
-- Email and password.
-- Google OAuth.
-- Email verification.
-- Additional providers when justified.
+Cloud:
 
-The public website provides registration and authentication pages.
+- Identity verification.
+- Session creation and validation.
+- OAuth provider callbacks.
+- Token exchange.
+- Credential revocation.
+- Resource authorization.
 
-## 32.2 Desktop Authentication
-
-Desktop authentication should use the system browser rather than embedding third-party login pages inside a privileged WebView.
+### 32.2 Desktop Authentication Flow
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","actorBkg":"#27272a","actorBorder":"#52525b","actorTextColor":"#e4e4e7","signalColor":"#a1a1aa","signalTextColor":"#e4e4e7"}}}%%
-
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","actorBkg":"#27272a","actorBorder":"#52525b","actorTextColor":"#e4e4e7","signalColor":"#a1a1aa","signalTextColor":"#e4e4e7"}}}%%
 sequenceDiagram
+    participant U as User
     participant D as Concur Desktop
     participant B as System Browser
-    participant W as Concur Web
-    participant S as Secure Storage
+    participant C as Concur Cloud
+    participant P as Identity Provider
 
-    D->>D: Generate state and PKCE challenge
+    U->>D: Sign in
+    D->>D: Generate state and PKCE verifier
     D->>B: Open authorization URL
-
-    B->>W: Authenticate user
-    W-->>B: Redirect with short-lived authorization code
-
-    B-->>D: Return authorization callback
-
-    D->>W: Exchange code and verifier
-
-    W-->>D: Return desktop session credentials
-
-    D->>S: Store credentials securely
-
-    D->>W: Make authenticated requests
+    B->>C: Begin authorization
+    C->>P: Supported OAuth flow
+    P-->>C: Authorization callback
+    C-->>B: Redirect with one-time handoff code
+    B-->>D: Desktop authorization handoff
+    D->>C: Exchange code and verifier
+    C-->>D: Authorized session credentials
+    D->>D: Store credentials securely
+    D->>C: Authenticated API requests
 ```
 
-The callback may use an application deep link or another supported secure native authorization mechanism.
+The exact desktop callback mechanism should be validated
+during authentication implementation.
 
-The desktop authentication exchange must be explicitly implemented and validated rather than assuming a browser session cookie can be reused automatically inside Tauri.
+Possible mechanisms include an approved application deep
+link or a loopback callback.
 
-Authorization codes must be:
+Any required browser authorization pages are hosted under
+the cloud application's domain.
 
-- Short-lived.
-- Single-use.
-- Bound to the original authentication request.
-- Protected through PKCE and state validation.
+They are not part of the marketing website.
 
-## 32.3 Assistant Authentication
+### 32.3 Authentication Provider
 
-Connected assistants authenticate independently using supported mechanisms such as:
+Better Auth handles supported authentication and session
+operations.
 
-- OAuth.
-- Scoped access tokens.
-- Revocable integration credentials.
-- Provider-authorized event subscriptions.
+A desktop-compatible authorization handoff may require
+additional implementation around Better Auth.
 
-A connected assistant must never inherit unrestricted user access.
+### 32.4 Assistant Authentication
+
+External assistants use separately scoped integration
+credentials.
+
+Assistant identities must be associated with:
+
+- A user or authorized owner.
+- An assistant connection.
+- An authorized workspace.
+- Granted capabilities.
+- Credential expiration and revocation state.
+
+### 32.5 Authorization
+
+Every protected operation validates:
+
+- Identity.
+- Workspace membership.
+- Resource ownership.
+- Assigned role.
+- Required permission.
+- Assistant capability and connection status.
+
+Authentication alone does not authorize resource access.
 
 ---
 
-# 33. Security and Privacy
+## 33. Security Architecture
 
-Concur handles potentially sensitive personal information and cross-provider communication.
+### 33.1 User Data Security
 
-Security and privacy are foundational architectural requirements.
+- Encrypt network traffic.
+- Restrict database access to the cloud.
+- Validate all external inputs.
+- Isolate workspace data.
+- Enforce least privilege.
+- Support account and data deletion.
+- Redact sensitive information from logs.
+- Maintain appropriate data retention policies.
 
-## 33.1 Tenant Isolation
+### 33.2 Integration Credential Security
 
-Every user-owned resource must be isolated by user or workspace ownership.
+Provider credentials must be:
 
-Authorization must be enforced server-side.
+- Encrypted at rest.
+- Scoped to required capabilities.
+- Revocable.
+- Excluded from frontend bundles.
+- Excluded from normal application logs.
+- Accessible only through authorized backend operations.
 
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
+### 33.3 Desktop Security
 
-flowchart TD
-    A["User A Assistants"]
-    B["User B Assistants"]
+- Use restrictive Tauri capabilities.
+- Apply an appropriate Content Security Policy.
+- Store sensitive session credentials securely.
+- Avoid insecure local token storage.
+- Validate native command inputs.
+- Require approval for sensitive filesystem access.
+- Restrict arbitrary command execution.
+- Validate external navigation and deep links.
+- Verify signed updates.
 
-    AUTH["Identity and Permission Gateway"]
+### 33.4 Public Website Security
 
-    DA["User A Context"]
-    DB["User B Context"]
+The static website uses:
 
-    A --> AUTH
-    B --> AUTH
+- HTTPS.
+- Appropriate security headers.
+- Safe external links.
+- Validated download destinations.
+- Public assets only.
+- No protected user session.
+- No application credentials.
+- No database connections.
 
-    AUTH -->|Authorized for A| DA
-    AUTH -->|Authorized for B| DB
-```
+### 33.5 Cloud Security
 
-## 33.2 Authorization Requirements
+- Server-side authentication checks.
+- Workspace-level authorization.
+- API rate limiting.
+- Webhook authentication.
+- Replay protection.
+- Request size limits.
+- Input schema validation.
+- Secure environment variables.
+- Credential encryption.
+- SSRF protection for externally supplied URLs.
+- Restricted storage permissions.
+- Audit logging for significant actions.
 
-Every operation must validate:
+### 33.6 AI-Specific Security
 
-- Authenticated identity.
-- User ownership.
-- Assistant identity.
-- Workspace membership.
-- Requested resource.
-- Required permissions.
-- Context visibility.
-- Execution restrictions.
+AI-generated content is untrusted input.
 
-## 33.3 Desktop Security
-
-- Restrict Tauri commands using granular capabilities.
-- Enable only necessary native plugins.
-- Restrict filesystem access.
-- Avoid unrestricted shell execution.
-- Store session credentials securely.
-- Validate all IPC arguments.
-- Configure restrictive Content Security Policy.
-- Open untrusted external links outside privileged application windows.
-- Verify signed application updates.
-
-## 33.4 Website and Cloud Security
-
-- Encrypt provider integration credentials.
-- Verify webhook signatures.
-- Prevent webhook replay attacks.
-- Validate outbound webhook destinations against SSRF.
-- Enforce per-user and per-assistant rate limits.
-- Validate incoming requests and tool arguments.
-- Maintain audit logs.
-- Prevent cross-tenant access.
-- Support deletion and export of user data.
-- Apply appropriate data retention policies.
-- Protect authentication callbacks.
-- Restrict cross-origin requests to authorized origins.
-- Never expose server secrets through public website bundles.
-
-## 33.5 AI Security
-
-Messages, memories, documents, and assistant outputs must be treated as untrusted input.
-
-Controls must address:
+Protect against:
 
 - Prompt injection.
-- Unauthorized context disclosure.
-- Malicious delegated instructions.
-- Credential exfiltration.
+- Unauthorized tool execution.
+- Context exfiltration.
+- Cross-workspace data leakage.
+- Circular task delegation.
+- Excessive resource usage.
 - Unapproved external actions.
-- Cross-assistant permission escalation.
+
+Assistants must not be able to bypass authorization rules by
+embedding instructions in prompts, messages, or task results.
+
+Sensitive operations require explicit approval according to
+user permissions and product policy.
 
 ---
 
-# 34. Reliability and Agent Governance
+## 34. API Architecture
 
-## 34.1 Loop Prevention
+The cloud backend exposes authenticated HTTP APIs for the
+desktop application.
 
-Assistants must not continuously delegate work to one another.
+### 34.1 Proposed Endpoints
 
-Controls include:
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health status |
+| GET | `/api/users` | Current user information |
+| GET | `/api/workspaces` | List workspaces |
+| POST | `/api/workspaces` | Create workspace |
+| GET | `/api/assistants` | List connected assistants |
+| POST | `/api/assistants` | Connect assistant |
+| DELETE | `/api/assistants/:id` | Disconnect assistant |
+| GET | `/api/conversations` | List conversations |
+| POST | `/api/conversations` | Create conversation |
+| GET | `/api/conversations/:id/messages` | Retrieve messages |
+| POST | `/api/conversations/:id/messages` | Create message |
+| GET | `/api/memory` | Retrieve memory |
+| POST | `/api/memory` | Create memory |
+| GET | `/api/tasks` | List tasks |
+| POST | `/api/tasks` | Create task |
+| GET | `/api/tasks/:id` | Retrieve task |
+| GET | `/api/approvals` | List approvals |
+| GET | `/api/notifications` | List notifications |
+| GET | `/api/activity` | Retrieve activity |
+| POST | `/api/desktop/token` | Desktop authorization exchange |
 
-- Maximum delegation depth.
-- Maximum collaboration rounds.
-- Maximum tasks per workflow.
-- Duplicate task detection.
-- Circular dependency detection.
-- Execution deadlines.
-- User-defined usage limits.
+Additional endpoints are introduced as required by use cases.
 
-## 34.2 Idempotency
+### 34.2 Integration Endpoints
 
-The following operations must support idempotency:
-
-- Task creation.
-- Task claims.
-- Task dispatch.
-- Result submission.
-- Webhook processing.
-- Event delivery.
-- Offline request synchronization.
-
-Repeated requests must not create unintended duplicate work or side effects.
-
-## 34.3 Human Oversight
-
-Users must be able to:
-
-- Pause collaboration workflows.
-- Revoke context access.
-- Disconnect assistants.
-- Reject approval requests.
-- Cancel supported tasks.
-- Inspect execution history.
-- Configure sharing preferences.
-
-Where external providers do not support cancellation, Concur must distinguish stopping platform-controlled activities from terminating external execution.
-
----
-
-# 35. Performance Considerations
-
-## 35.1 Desktop Performance
-
-- Keep the native application bundle lightweight.
-- Avoid unnecessary background processes.
-- Lazy-load expensive frontend features.
-- Virtualize long conversation histories.
-- Cache frequently accessed application data.
-- Minimize unnecessary React re-renders.
-- Use TanStack Query for server-state management.
-- Use native Rust commands only where OS integration or security requires them.
-
-## 35.2 Website Performance
-
-- Prerender public marketing pages when possible.
-- Optimize screenshots and demonstration assets.
-- Lazy-load non-critical media.
-- Avoid unnecessary client-side JavaScript.
-- Use CDN-delivered static assets.
-- Maintain accessible and responsive layouts.
-- Cache public release metadata appropriately.
-- Keep installer binaries separate from website deployment bundles.
-
-## 35.3 Cloud Performance
-
-- Keep API and MCP handlers short-lived.
-- Persist state outside serverless function memory.
-- Perform long-running operations asynchronously.
-- Reuse database connections where supported.
-- Index frequently queried database fields.
-- Paginate messages, memories, and activity records.
-- Retrieve only relevant context.
-- Avoid transmitting excessive conversation history.
-- Batch compatible events.
-- Limit unnecessary provider triggers.
-- Use object storage for large artifacts.
-
-## 35.4 Real-Time Communication
-
-For the MVP:
-
-- HTTP polling for task and activity updates.
-- SSE where continuous server-to-client updates are necessary.
-
-WebSockets may be introduced when bidirectional communication requirements justify them.
-
-All persistent connections must support reconnection and state recovery.
-
----
-
-# 36. Desktop Distribution Architecture
-
-The desktop application is distributed independently from the Next.js application.
-
-Large desktop installer files should not be bundled directly into the Vercel deployment.
-
-Instead, use dedicated release artifact storage.
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
-flowchart TD
-    REPO["Concur Monorepo"]
-
-    CI["GitHub Actions"]
-
-    BUILD["Build Tauri Application"]
-
-    SIGN["Sign Release Artifacts"]
-
-    RELEASES["GitHub Releases or Object Storage"]
-
-    MANIFEST["Release and Update Metadata"]
-
-    WEBSITE["Concur Download Page"]
-
-    USER["User"]
-
-    INSTALLED["Installed Concur Desktop"]
-
-    REPO --> CI
-    CI --> BUILD
-    BUILD --> SIGN
-    SIGN --> RELEASES
-    RELEASES --> MANIFEST
-
-    WEBSITE --> MANIFEST
-
-    USER --> WEBSITE
-    WEBSITE -->|Download Link| RELEASES
-
-    USER --> INSTALLED
-
-    INSTALLED -->|Check for Updates| MANIFEST
-    INSTALLED -->|Download Verified Update| RELEASES
+```text
+/api/mcp
+/api/webhooks/openai
+/api/webhooks/grok
+/api/inngest
+/api/auth/*
 ```
 
-## 36.1 Release Storage Options
+Integration endpoints use authentication mechanisms
+appropriate to their protocols.
 
-### GitHub Releases
+### 34.3 Response Format
 
-Recommended for the initial MVP when release assets can be made appropriately accessible.
+Example successful response:
 
-A separate public release repository may be used if the main application source code is private.
-
-### S3-Compatible Object Storage
-
-Suitable for independent artifact hosting, CDN delivery, custom download infrastructure, and greater release distribution control.
-
-## 36.2 Installer Targets
-
-| Platform | Installer Options |
-|---|---|
-| Windows | NSIS executable or MSI |
-| macOS | DMG or application bundle |
-| Linux | AppImage, DEB, or RPM |
-
-Windows should be prioritized during the initial release.
-
-## 36.3 Release Metadata
-
-The website should retrieve release information from an authoritative release manifest or release provider.
-
-Example:
-
-```typescript
-export interface DesktopRelease {
-  version: string;
-  channel: "stable" | "beta";
-  publishedAt: string;
-  releaseNotesUrl?: string;
-
-  artifacts: {
-    platform: "windows" | "macos" | "linux";
-    architecture: "x64" | "arm64";
-    installerType: string;
-    downloadUrl: string;
-    sizeBytes?: number;
-    checksum?: string;
-  }[];
+```json
+{
+  "data": {
+    "id": "task_123",
+    "status": "queued"
+  },
+  "meta": {
+    "requestId": "req_456"
+  }
 }
 ```
 
-Website-facing release metadata and Tauri updater metadata may use separate manifests because automatic updates have provider-specific signature and configuration requirements.
+Example error response:
 
-Both should reference the same authoritative release version.
-
-## 36.4 Desktop Release Requirements
-
-- Versioned desktop installers.
-- Signed production artifacts.
-- Platform-specific release notes.
-- Release metadata.
-- Trusted download locations.
-- Installer integrity verification.
-- Update signature verification.
-- Rollback and recovery consideration.
-
-## 36.5 Automatic Updates
-
-Tauri Updater may be introduced once signed desktop release distribution is established.
-
-The installed application should:
-
-1. Check the authorized update endpoint.
-2. Compare the available version with the installed version.
-3. Download the appropriate update artifact.
-4. Verify the update signature.
-5. Request user authorization where appropriate.
-6. Apply the update safely.
-
----
-
-# 37. Deployment Architecture
-
-The two applications have separate deployment pipelines within the same repository.
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
-
-flowchart TD
-    REPO["Concur GitHub Monorepo"]
-
-    CI["GitHub Actions CI"]
-
-    subgraph WEB["Web Deployment"]
-        WEB_BUILD["Next.js Build"]
-        VERCEL["Vercel"]
-        LANDING["Public Website"]
-        API["Serverless Cloud Backend"]
-    end
-
-    subgraph DESKTOP["Desktop Distribution"]
-        DESKTOP_BUILD["Tauri Build"]
-        RELEASE["Signed Release Artifacts"]
-        WINDOWS["Windows Installer"]
-        MACOS["macOS Application"]
-        LINUX["Linux Package"]
-    end
-
-    STORAGE["Release Storage"]
-
-    USER["Installed Concur Desktop"]
-
-    REPO --> CI
-
-    CI --> WEB_BUILD
-    CI --> DESKTOP_BUILD
-
-    WEB_BUILD --> VERCEL
-
-    VERCEL --> LANDING
-    VERCEL --> API
-
-    DESKTOP_BUILD --> RELEASE
-
-    RELEASE --> WINDOWS
-    RELEASE --> MACOS
-    RELEASE --> LINUX
-
-    WINDOWS --> STORAGE
-    MACOS --> STORAGE
-    LINUX --> STORAGE
-
-    LANDING -->|Download Links| STORAGE
-
-    STORAGE --> USER
-
-    USER <-->|HTTPS| API
+```json
+{
+  "error": {
+    "code": "PERMISSION_DENIED",
+    "message": "You do not have permission to perform this action."
+  },
+  "meta": {
+    "requestId": "req_456"
+  }
+}
 ```
 
-## 37.1 Web Deployment Pipeline
+Responses should not expose sensitive implementation details.
 
-1. Validate TypeScript.
-2. Run frontend and backend tests.
-3. Validate environment configuration.
-4. Build the Next.js application.
-5. Deploy to Vercel.
-6. Register durable workflow functions.
-7. Verify website availability.
-8. Verify API and MCP endpoint availability.
-9. Monitor deployment health.
+### 34.4 Request Processing
 
-## 37.2 Desktop Release Pipeline
+```text
+HTTP Request
+    |
+Authentication
+    |
+Input Validation
+    |
+Authorization
+    |
+Application Use Case
+    |
+Repository / Infrastructure
+    |
+HTTP Response
+```
 
-1. Run frontend tests.
-2. Run Rust tests.
-3. Build frontend assets.
-4. Build Tauri application.
-5. Generate platform-specific installers.
-6. Sign release artifacts.
-7. Publish release artifacts.
-8. Publish release metadata.
-9. Update website download information.
-10. Update automatic update metadata where supported.
+MCP and webhook transports may have different response
+formats but use the same authorized application logic.
 
-macOS distribution requires appropriate macOS build infrastructure and signing or notarization configuration.
+---
 
-## 37.3 Deployment Summary
+## 35. Database Architecture
 
-| Component | Deployment |
+MongoDB Atlas is the primary persistent application database.
+
+Only the cloud application connects to MongoDB.
+
+### 35.1 Proposed Collections
+
+| Collection | Responsibility |
 |---|---|
-| Public Website | Vercel |
-| Cloud Backend | Same Vercel project |
-| Desktop Application | Native installers |
-| Desktop Release Storage | GitHub Releases or object storage |
-| Shared Database | MongoDB Atlas |
-| Durable Execution | Inngest |
-| Artifact Storage | S3-compatible storage |
+| `users` | User profiles |
+| `sessions` | Authentication sessions, as applicable |
+| `accounts` | Authentication provider accounts |
+| `verifications` | Authentication verification records |
+| `workspaces` | Workspace metadata |
+| `workspace_members` | Workspace membership |
+| `assistants` | Connected assistant metadata |
+| `assistant_credentials` | Encrypted integration credentials |
+| `conversations` | Conversation metadata |
+| `messages` | Conversation messages |
+| `contexts` | Shared context records |
+| `memories` | Persistent memory |
+| `tasks` | Task lifecycle records |
+| `task_results` | Completed task output |
+| `approvals` | Approval requests |
+| `notifications` | Persistent notifications |
+| `activity_events` | User-facing activity history |
+| `audit_logs` | Security-sensitive activity records |
+| `outbox_events` | Durable integration events |
+| `files` | File metadata |
+| `webhook_receipts` | Duplicate webhook detection |
 
----
+Authentication collection details should follow the selected
+Better Auth adapter and configuration.
 
-# 38. Testing Strategy
-
-| Testing Type | Responsibility |
-|---|---|
-| Unit Testing | Business rules and module services |
-| Integration Testing | Database, API, MCP, and workflow interactions |
-| Provider Contract Testing | Provider-specific assumptions and message formats |
-| Website End-to-End Testing | Navigation, authentication, and downloads |
-| Desktop Frontend Testing | Interface interactions and application state |
-| Native Testing | Tauri commands and platform functionality |
-| Security Testing | Authorization, isolation, and credential handling |
-| Recovery Testing | Retries, duplicate deliveries, crashes, and timeouts |
-| Release Testing | Installer availability, signatures, and update metadata |
-
-## 38.1 Critical Test Scenarios
-
-- An assistant cannot access another user's memory.
-- Duplicate webhook delivery does not duplicate a task.
-- A provider acknowledgment does not mark a task completed.
-- Failed dispatches can be recovered.
-- An unauthorized assistant cannot delegate a restricted task.
-- A revoked assistant cannot access shared context.
-- The desktop application can reconnect after network loss.
-- Task state remains available after closing the application.
-- Cloud collaboration continues independently of the desktop client.
-- Collaboration terminates when execution limits are reached.
-- Sensitive actions remain subject to approval.
-- The public download page displays only available installers.
-- Published installer links resolve to the expected version.
-- The desktop application rejects invalid update signatures.
-- Authentication callbacks cannot be replayed.
-
----
-
-# 39. MVP Development Roadmap
-
-## Phase 0 — Interoperability Proof of Concept
-
-Before building the full consumer application:
-
-- [ ] Validate remote MCP connectivity.
-- [ ] Connect an eligible OpenAI Dot account.
-- [ ] Connect an eligible Grok Bot account.
-- [ ] Validate authorized event subscriptions.
-- [ ] Validate Grok Bot webhook execution.
-- [ ] Exchange messages between both assistants.
-- [ ] Delegate a task.
-- [ ] Retrieve shared context.
-- [ ] Submit a completed result.
-- [ ] Verify a complete collaboration round trip.
-
-This phase validates the product's core technical assumptions before extensive UI development.
-
-## Phase 1 — Foundational Infrastructure
-
-- [ ] Initialize pnpm monorepo.
-- [ ] Initialize Tauri desktop application.
-- [ ] Initialize React and Vite.
-- [ ] Initialize Next.js web application.
-- [ ] Configure MongoDB.
-- [ ] Integrate Better Auth.
-- [ ] Implement desktop authentication.
-- [ ] Configure shared contracts.
-- [ ] Establish modular monolith boundaries.
-- [ ] Initialize shared design tokens and Shadcn UI.
-
-## Phase 2 — Assistant Connectivity
-
-- [ ] Assistant management.
-- [ ] Remote MCP gateway.
-- [ ] Provider adapter registry.
-- [ ] OpenAI Dot integration.
-- [ ] Grok Bot integration.
-- [ ] Assistant capabilities.
-- [ ] Assistant permissions.
-- [ ] Guided connection onboarding.
-
-## Phase 3 — Shared Memory
-
-- [ ] Personal context.
-- [ ] Project context.
-- [ ] Context retrieval.
-- [ ] Assistant-specific access controls.
-- [ ] Memory revision history.
-- [ ] Memory management interface.
-
-## Phase 4 — Collaboration
-
-- [ ] Unified conversations.
-- [ ] Agent-to-agent messaging.
-- [ ] Task delegation.
-- [ ] Task lifecycle management.
-- [ ] Durable workflows.
-- [ ] Retry and recovery.
-- [ ] Loop prevention.
-
-## Phase 5 — Consumer Desktop Experience
-
-- [ ] Home dashboard.
-- [ ] Conversation interface.
-- [ ] Task management interface.
-- [ ] Shared memory interface.
-- [ ] Assistant management.
-- [ ] Activity center.
-- [ ] Notifications.
-- [ ] System tray.
-- [ ] Global shortcuts.
-
-## Phase 6 — Public Website
-
-- [ ] Landing page.
-- [ ] Product feature sections.
-- [ ] Supported integrations.
-- [ ] Product screenshots and demonstrations.
-- [ ] Download page.
-- [ ] Frequently asked questions.
-- [ ] Authentication pages.
-- [ ] Privacy policy.
-- [ ] Terms and conditions.
-- [ ] SEO metadata.
-- [ ] Sitemap and robots configuration.
-
-## Phase 7 — Desktop Distribution
-
-- [ ] Windows installer.
-- [ ] Release artifact storage.
-- [ ] GitHub Actions desktop release workflow.
-- [ ] Release metadata.
-- [ ] Website download integration.
-- [ ] Production code signing.
-- [ ] Release validation.
-- [ ] Basic update strategy.
-
-## Future Scope
-
-- Open Bot integration.
-- Additional compatible AI assistants.
-- Semantic memory retrieval.
-- Advanced automatic assistant routing.
-- Quick access desktop window.
-- Offline request synchronization.
-- macOS and Linux distribution.
-- Signed automatic updates.
-- Mobile companion application.
-- Additional real-time communication capabilities.
-- Browser-based Concur workspace.
-
----
-
-# 40. MVP Success Criteria
-
-The MVP is considered technically successful when:
-
-1. A user can discover Concur through its public website.
-2. A user can download and install Concur Desktop.
-3. A user can authenticate into the desktop application.
-4. A user can connect at least two supported AI assistants.
-5. Connected assistants can retrieve authorized shared context.
-6. One assistant can delegate a task to another assistant.
-7. A delegated task can complete without keeping a serverless function continuously running.
-8. Concur can receive and persist the completed result.
-9. The original assistant can retrieve or receive the result.
-10. The user can monitor the collaboration lifecycle.
-11. Failed deliveries can be recovered.
-12. Users can control and revoke assistant permissions.
-13. Cloud-connected assistants can continue working when the desktop application is closed.
-14. The core collaboration workflow can operate without direct paid model API calls from Concur.
-15. A non-technical user can understand the interface without learning MCP or webhook concepts.
-16. Desktop release distribution can be managed independently of the web deployment.
-
----
-
-# 41. Infrastructure Cost Strategy
-
-Concur aims to minimize direct inference costs by using authorized execution capabilities from the user's existing connected assistants.
-
-Primary operating expenses may include:
-
-- Serverless application compute.
-- Website hosting and bandwidth.
-- MongoDB database operations.
-- Object storage.
-- Durable workflow execution.
-- Network traffic.
-- Authentication infrastructure.
-- Monitoring.
-- Desktop distribution bandwidth.
-- Platform-specific code signing.
-
-Concur must not assume that subscription-based assistant execution is unlimited or free.
-
-External providers may impose usage allowances, execution limits, additional charges, and integration restrictions.
-
-## 41.1 Serverless-First Strategy
-
-Serverless deployment is appropriate for the initial product because:
-
-- The cloud backend primarily processes short-lived requests.
-- Assistant inference occurs outside Concur's infrastructure.
-- Communication is largely event-driven.
-- Inngest handles durable asynchronous execution.
-- Persistent application processes are not initially necessary.
-- Infrastructure can scale with demand.
-
-## 41.2 Shared Website and Backend Deployment
-
-Keeping the public website and cloud backend within one Next.js deployment reduces initial architectural complexity.
-
-It avoids maintaining a separate marketing deployment until independent scaling or operational requirements justify the separation.
-
-## 41.3 Desktop Distribution Costs
-
-Desktop releases should be delivered through dedicated artifact hosting.
-
-This separates installer bandwidth and binary storage from application compute.
-
----
-
-# 42. Architecture Evolution Strategy
-
-Concur should remain serverless-first until measurable requirements justify additional infrastructure.
+### 35.2 Logical Data Relationships
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
-
-flowchart LR
-    MVP["Desktop + Serverless Web Modular Monolith"]
-
-    GROWTH["Managed Infrastructure Expansion"]
-
-    HYBRID["Dedicated Agent Gateway"]
-
-    SCALE["Independent Services Where Justified"]
-
-    MVP --> GROWTH --> HYBRID --> SCALE
-
-    style MVP fill:#18181b,color:#e4e4e7,stroke:#71717a
+erDiagram
+    USER ||--o{ WORKSPACE_MEMBER : joins
+    WORKSPACE ||--o{ WORKSPACE_MEMBER : contains
+    WORKSPACE ||--o{ ASSISTANT : connects
+    WORKSPACE ||--o{ CONVERSATION : contains
+    WORKSPACE ||--o{ MEMORY : stores
+    WORKSPACE ||--o{ TASK : contains
+    CONVERSATION ||--o{ MESSAGE : contains
+    ASSISTANT ||--o{ TASK : receives
+    TASK ||--o{ TASK_RESULT : produces
+    TASK ||--o{ APPROVAL : requires
+    USER ||--o{ NOTIFICATION : receives
 ```
 
-Potential migration triggers:
+This diagram illustrates logical application relationships,
+not a requirement to use a relational database.
 
-- Sustained orchestration workloads.
-- Persistent connection requirements.
-- Provider integrations requiring continuously running processes.
-- High event processing volume.
-- Unfavorable measured infrastructure costs.
-- Serverless execution limitations.
-- Independent scaling requirements.
+### 35.3 Database Design Rules
 
-Potential extraction candidates:
+- Workspace-scoped application records.
+- Explicit ownership fields.
+- Validated document schemas.
+- Compound indexes for common queries.
+- Unique indexes for deduplication.
+- Cursor-based pagination for large collections.
+- Transactions for operations requiring atomicity.
+- Managed backup and recovery.
+- Connection reuse where supported by the serverless runtime.
 
-1. MCP Gateway
-2. Event Dispatcher
-3. Orchestration Engine
-4. Real-Time Communication Gateway
-5. Memory Retrieval Service
-6. Public Marketing Website
+### 35.4 File Storage
 
-Microservices and additional deployments should not be introduced unless justified by actual operational or scaling requirements.
+Large attachments should be stored in object storage.
 
----
+MongoDB stores:
 
-# 43. Integration Constraints
+- File identifiers.
+- Workspace ownership.
+- Metadata.
+- Storage references.
+- Access policies.
 
-Concur must operate through official and authorized provider integration mechanisms.
-
-Important considerations:
-
-- Consumer subscriptions are not equivalent to unrestricted inference API access.
-- Connected assistants consume their respective usage allowances.
-- MCP compatibility varies between providers and subscription plans.
-- Externally triggered execution requires supported provider mechanisms.
-- Some integrations require prior user configuration.
-- Provider approval may be required for public distribution.
-- Assistant execution may be asynchronous.
-- Provider-native conversation history and private memories are not automatically accessible.
-- Open Bot and future integrations require individual compatibility assessments.
-- Some provider actions may require additional user approval.
-- Concur must not bypass provider security or usage restrictions.
-
-The integration proof of concept is a critical milestone before committing to full product development.
+File access should use authorized operations and limited-lifetime
+signed URLs where appropriate.
 
 ---
 
-# 44. Architecture Diagram Styling
+## 36. Desktop Synchronization and Notifications
 
-All architecture diagrams should use a muted charcoal monochrome theme.
+### 36.1 Cloud as Source of Truth
 
-| Design Token | Color |
-|---|---|
-| Background | `#18181b` |
-| Node Background | `#27272a` |
-| Secondary Background | `#303030` |
-| Group Background | `#202024` |
-| Border | `#52525b` |
-| Highlight Border | `#71717a` |
-| Primary Text | `#e4e4e7` |
-| Connecting Lines | `#a1a1aa` |
+The cloud database is authoritative for:
 
-Recommended Mermaid theme configuration:
+- User accounts.
+- Workspaces.
+- Conversations.
+- Shared memory.
+- Tasks.
+- Assistant connections.
+- Approvals.
+- Notifications.
+
+### 36.2 Local Storage
+
+Desktop storage may contain:
+
+- Theme preferences.
+- Window dimensions.
+- Local interface settings.
+- Temporary drafts.
+- Approved cached records.
+- Secure session credentials.
+
+Sensitive local data should be minimized and appropriately
+protected.
+
+### 36.3 Synchronization
+
+TanStack Query manages:
+
+- Data fetching.
+- Cache invalidation.
+- Refetching.
+- Mutation state.
+- Reconnection.
+- Optional optimistic updates.
+
+Initial synchronization can use ordinary HTTP APIs and
+controlled polling.
+
+Persistent real-time delivery can be evaluated later through
+managed real-time infrastructure or other supported methods.
+
+### 36.4 Notification Architecture
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024"}}}%%
+flowchart TD
+    E["Application Event"]
+    W["Notification Workflow"]
+    N["Notifications Module"]
+    DB[("Persistent Notifications")]
+    API["Cloud Notification API"]
+    D["Concur Desktop"]
+    A["In-App Notification Center"]
+    OS["Native OS Notification"]
+
+    E --> W
+    W --> N
+    N --> DB
+    DB --> API
+    API --> D
+    D --> A
+    D --> OS
+```
+
+### 36.5 Application Closed Behavior
+
+When the desktop application is closed:
+
+- Compatible cloud workflows can continue.
+- Supported provider integrations remain accessible.
+- Task results can be persisted.
+- Notifications remain stored in the cloud.
+
+When the application opens again:
+
+- Pending notifications are retrieved.
+- Task states are refreshed.
+- Updated context becomes available.
+
+Tasks requiring local device access cannot continue unless
+an authorized local process remains available.
+
+Native notifications while the application is fully terminated
+require an additional supported delivery mechanism.
+
+---
+
+## 37. Deployment Architecture
+
+Concur has three independent distribution targets.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+flowchart TD
+    GH["GitHub Monorepo"]
+    CI["GitHub Actions / Deployment Pipelines"]
 
-flowchart LR
-    A["Component A"]
-    B["Component B"]
+    GH --> CI
 
-    A --> B
+    CI --> WEB["Static Website Build"]
+    CI --> CLOUD["Serverless Cloud Build"]
+    CI --> DESK["Tauri Native Build"]
+
+    WEB --> VW["Vercel Website Project"]
+    CLOUD --> VC["Vercel Cloud Project"]
+    DESK --> REL["GitHub Releases / Public Storage"]
+
+    VC <--> DB[("MongoDB Atlas")]
+    VC <--> ING["Inngest"]
+    VC <--> OBJ["Private Object Storage"]
+    VC <--> AI["Compatible AI Providers"]
+
+    VW -->|"Public download link"| REL
+    REL --> DEVICE["User Device"]
+
+    DEVICE <--> VC
 ```
 
-The actual diagram canvas background may depend on the Markdown renderer.
+### 37.1 Website Deployment
 
-Avoid unnecessary blue, purple, or highly saturated colors in technical documentation.
+- Independently deployed from the monorepo.
+- Static export.
+- Build command: `pnpm build:web`.
+- Static output: `apps/web/out`.
+- Public CDN hosting.
+- No application secrets.
+- No operational database dependency.
+
+### 37.2 Cloud Deployment
+
+- Independent serverless project.
+- Root application: `apps/cloud`.
+- Runtime environment variables configured separately.
+- MongoDB Atlas connectivity.
+- Inngest endpoint registration.
+- Authentication callback configuration.
+- MCP endpoint configuration.
+- Provider webhook configuration.
+
+### 37.3 Desktop Distribution
+
+Desktop builds are generated through GitHub Actions or
+another controlled CI/CD environment.
+
+Release artifacts may include:
+
+- Windows MSI.
+- Windows executable installers.
+- macOS application bundles and disk images.
+- Linux packages.
+
+Windows is the initial target platform.
+
+Other platforms can be introduced after validation.
+
+### 37.4 Automatic Updates
+
+Tauri Updater may be used for desktop updates.
+
+Production releases require:
+
+- Signed update artifacts.
+- Trusted update metadata.
+- Version management.
+- Verified download URLs.
+- Appropriate signing and notarization for target platforms.
+
+Updater signing keys must never be embedded in the desktop
+application or public website.
+
+### 37.5 Independent Deployment
+
+Marketing updates must not require cloud redeployment.
+
+Cloud fixes must not require desktop redistribution when
+the API remains compatible.
+
+Desktop releases must not require changes to the website
+architecture.
+
+The public website only needs updated release references
+or a compatible public release manifest.
 
 ---
 
-# 45. Technical References
+## 38. Testing Strategy
 
-## Tauri
+### 38.1 Unit Testing
 
-- https://v2.tauri.app/
-- https://v2.tauri.app/start/frontend/vite/
-- https://v2.tauri.app/concept/architecture/
-- https://v2.tauri.app/security/capabilities/
-- https://v2.tauri.app/distribute/
-- https://v2.tauri.app/distribute/pipelines/github/
-- https://v2.tauri.app/plugin/updater/
+Test:
 
-## Model Context Protocol
+- Domain rules.
+- Task state transitions.
+- Memory authorization.
+- Permission checks.
+- Provider capability validation.
+- Context assembly.
+- Input schemas.
 
-- https://modelcontextprotocol.io/
+### 38.2 Integration Testing
 
-## OpenAI Integration
+Test:
 
-- https://developers.openai.com/plugins/build/mcp-events
-- https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
+- MongoDB repositories.
+- Database transactions.
+- Transactional outbox.
+- Authentication flows.
+- MCP endpoints.
+- Webhook authentication.
+- Provider adapters.
+- Workflow execution.
+- Duplicate event handling.
 
-## Grok Bot Integration
+### 38.3 Desktop UI Testing
 
-- https://docs.grok.com/grok-bot/mcp
-- https://docs.grok.com/grok-bot/routine-triggers
+Test:
 
-## Serverless and Durable Execution
+- Onboarding.
+- Sign-in.
+- Navigation.
+- Assistant connection.
+- Conversations.
+- Task management.
+- Memory management.
+- Notifications.
+- Settings.
+- Error and loading states.
 
-- https://vercel.com/docs/functions
-- https://www.inngest.com/docs/durable-execution
+Use browser-based tests for the React frontend with mocked
+native interfaces where necessary.
 
-## Frontend
+### 38.4 Native Desktop Testing
 
-- https://vite.dev/
-- https://react.dev/
-- https://ui.shadcn.com/
-- https://tanstack.com/router/
-- https://tanstack.com/query/
+Test with the actual Tauri application:
 
-## Public Website and Backend
+- Secure credential storage.
+- Filesystem permissions.
+- Native notifications.
+- System tray.
+- Deep links.
+- Window management.
+- Installation.
+- Updates.
 
-- https://nextjs.org/docs
-- https://nextjs.org/docs/app/guides/public-static-pages
-- https://nextjs.org/docs/app/getting-started/metadata-and-og-images
-- https://www.better-auth.com/docs
-- https://www.mongodb.com/docs/
+### 38.5 Website Testing
 
-## Monorepo
+Test:
 
-- https://pnpm.io/workspaces
-- https://turborepo.com/docs
+- Static export generation.
+- Navigation.
+- Responsive layouts.
+- Accessibility.
+- Metadata.
+- Documentation routes.
+- Download links.
+- Release manifest handling.
+- Absence of protected backend dependencies.
+
+Website tests should not require an application database or
+authenticated user session.
+
+### 38.6 Provider Compatibility Testing
+
+Verify:
+
+- Authentication requirements.
+- MCP connection.
+- Tool discovery.
+- Context retrieval.
+- Task dispatch.
+- Task result handling.
+- Supported completion mechanisms.
+- Revocation.
+- Rate limits.
+- Subscription or account eligibility.
+
+### 38.7 Reliability Testing
+
+Test:
+
+- Duplicate requests.
+- Duplicate webhooks.
+- Failed event publication.
+- Provider timeouts.
+- Interrupted workflows.
+- Database reconnection.
+- Desktop closure during task execution.
+- Recovery of stale tasks.
+- Unconfirmed external dispatches.
 
 ---
 
-# 46. Final Architectural Summary
+## 39. Development Roadmap
 
-Concur is a desktop-first, cloud-connected personal AI workspace that enables compatible AI assistants to communicate, collaborate, and share user-authorized context.
+### Phase 1 — Foundation
 
-The platform combines:
+- Initialize pnpm monorepo.
+- Create `apps/web`.
+- Create `apps/desktop`.
+- Create `apps/cloud`.
+- Configure shared packages.
+- Configure TypeScript and linting.
+- Configure local MongoDB.
+- Establish environment separation.
+- Create basic CI pipeline.
+- Implement initial desktop design system.
 
-- Tauri native desktop application.
-- React, Vite, and TypeScript desktop frontend.
-- Next.js public-facing website.
-- Next.js serverless cloud backend.
-- Consumer-friendly UI through Shadcn UI.
-- Shared design tokens and reusable UI components.
-- pnpm monorepo architecture.
-- Modular monolith business architecture.
-- MongoDB Atlas shared context storage.
-- MCP-based assistant communication.
-- Provider-specific integration adapters.
-- Event-driven orchestration.
-- Inngest durable background workflows.
-- Independent desktop release distribution.
-- User-controlled permissions and approvals.
+### Phase 2 — Integration Proof of Concept
 
-The initial deployment strategy consists of:
+Before building the complete product:
 
-- One monorepo.
-- Two application directories.
-- One Vercel deployment.
-- One centralized cloud database.
-- One managed durable execution service.
-- Independently distributed native desktop applications.
+- Verify OpenAI integration eligibility.
+- Verify Grok Bot integration eligibility.
+- Establish a minimal remote MCP server.
+- Test tool discovery.
+- Test authenticated context retrieval.
+- Test a supported external routine or event trigger.
+- Validate task delegation and result retrieval.
+- Test operation while the desktop application is closed.
+- Document actual provider limitations.
 
-Concur centralizes coordination without necessarily centralizing AI inference.
+Proceed with full interoperability features only after the
+required integration mechanisms are demonstrated.
 
-The platform's long-term objective is to become a provider-independent context and collaboration layer that makes existing AI assistants more useful when working together.
+### Phase 3 — Authentication and Desktop Foundation
 
-> You don't need another AI. You need your AIs to work together.
+- Implement cloud authentication.
+- Implement desktop sign-in.
+- Implement secure credential storage.
+- Create user profiles.
+- Create workspaces.
+- Implement onboarding.
+- Implement assistant connection management.
+
+### Phase 4 — Shared Context and Conversations
+
+- Create conversation storage.
+- Implement supported messaging.
+- Implement shared context.
+- Implement memory CRUD.
+- Implement context access permissions.
+- Add related desktop interfaces.
+
+### Phase 5 — Task Orchestration
+
+- Implement the task domain.
+- Implement Inngest workflows.
+- Implement transactional outbox.
+- Implement assistant task delegation.
+- Implement task results.
+- Implement retries and reconciliation.
+- Implement approval workflows.
+
+### Phase 6 — Daily User Experience
+
+- Improve onboarding.
+- Introduce activity center.
+- Implement persistent notifications.
+- Implement native desktop notifications.
+- Improve accessibility.
+- Add keyboard shortcuts.
+- Improve error handling.
+- Introduce system tray support.
+- Refine performance and responsiveness.
+
+### Phase 7 — Public Website and Distribution
+
+- Create marketing content.
+- Create feature and integration pages.
+- Create documentation.
+- Create installation instructions.
+- Configure public downloads.
+- Configure desktop release pipeline.
+- Configure signed desktop updates.
+- Deploy static website separately.
+- Deploy cloud backend separately.
+- Begin Windows alpha distribution.
+
+### Phase 8 — Beta and Product Expansion
+
+- Gather user feedback.
+- Improve integration reliability.
+- Measure operational costs.
+- Improve workspace organization.
+- Add supported providers.
+- Introduce advanced memory retrieval where justified.
+- Expand operating system support.
+- Prepare production security reviews.
+
+---
+
+## 40. Minimum Viable Product
+
+The MVP should prioritize proving the core value proposition.
+
+### 40.1 Required Features
+
+- Desktop application.
+- User authentication.
+- Personal workspace.
+- Connect at least two compatible assistants.
+- Shared context retrieval.
+- Basic persistent memory.
+- Cross-assistant task delegation.
+- Persistent task results.
+- Task status dashboard.
+- Basic permission management.
+- User approval for sensitive operations.
+- Persistent notifications.
+- Static landing page.
+- Public desktop download.
+
+### 40.2 Excluded From Initial MVP
+
+- Full mobile application.
+- Complete browser-based application.
+- Organization-wide administration.
+- Assistant marketplace.
+- Complex visual workflow builder.
+- Unrestricted autonomous agents.
+- Dedicated vector database.
+- Microservices.
+- Advanced collaboration features.
+- Support for every AI provider.
+
+### 40.3 MVP Success Criteria
+
+- A non-technical user can install Concur.
+- A user can create an account from the desktop application.
+- A user can connect two genuinely compatible assistants.
+- One assistant can access authorized shared context.
+- One assistant can delegate a supported task to another.
+- Task results remain available after closing the desktop app.
+- Users can inspect and revoke assistant permissions.
+- Duplicate events do not create unintended duplicate tasks.
+- The website operates without an application database.
+- The website can be deployed independently from the cloud.
+- The desktop and cloud can evolve without coupling their
+  release schedules unnecessarily.
+
+---
+
+## 41. Operational Cost Considerations
+
+### 41.1 Cost Categories
+
+- Static website hosting.
+- Serverless backend execution.
+- Database operations and storage.
+- Durable workflow execution.
+- Object storage.
+- Bandwidth.
+- Error monitoring.
+- Desktop release distribution.
+- Code signing.
+- AI provider usage, where applicable.
+
+### 41.2 Separate Cost Boundaries
+
+| Application | Primary Cost Sources |
+|---|---|
+| Public website | Static hosting and bandwidth |
+| Desktop | Build infrastructure, signing, distribution |
+| Cloud | Compute, database, workflows, storage, integrations |
+
+The public website should not generate application database
+or authentication costs merely from receiving visitors.
+
+### 41.3 Cost Optimization
+
+- Use static hosting for marketing pages.
+- Minimize unnecessary requests.
+- Cache non-sensitive data appropriately.
+- Avoid excessive context forwarding.
+- Limit workflow retries.
+- Enforce task budgets and quotas.
+- Use pagination.
+- Avoid redundant database operations.
+- Monitor storage growth.
+- Apply appropriate retention policies.
+- Reconcile tasks efficiently.
+
+### 41.4 Provider Costs
+
+Some integrations may require additional API usage charges
+or paid provider capabilities.
+
+Concur must distinguish its own service costs from external
+AI subscription and API costs.
+
+### 41.5 Cost Monitoring
+
+Track:
+
+- Cost per active user.
+- Cost per completed task.
+- Average database operations.
+- Workflow executions.
+- Context payload sizes.
+- Storage usage.
+- External provider charges.
+
+---
+
+## 42. Scalability and Architecture Evolution
+
+Concur should begin with a modular monolith instead of
+prematurely introducing microservices.
+
+### 42.1 Initial Architecture
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+flowchart TD
+    U["User"]
+    W["Static Website"]
+    D["Desktop Application"]
+    C["Serverless Modular Monolith"]
+    DB[("MongoDB")]
+    WF["Durable Workflows"]
+
+    U --> W
+    U --> D
+    D --> C
+    C --> DB
+    C <--> WF
+```
+
+### 42.2 Possible Future Architecture
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+flowchart TD
+    WEB["Static Website"]
+    D["Desktop and Future Clients"]
+    G["API Layer"]
+
+    D --> G
+
+    G --> CORE["Core Application"]
+    G --> MCP["Dedicated MCP Service"]
+
+    CORE --> MEM["Memory Service"]
+    CORE --> TASK["Orchestration Service"]
+
+    TASK --> WORKERS["Dedicated Workers"]
+    WORKERS --> PROVIDERS["AI Providers"]
+
+    CORE --> DB[("Core Database")]
+    MEM --> SEARCH[("Search Infrastructure")]
+    TASK --> TDB[("Task Storage")]
+```
+
+Service extraction should happen only when justified by:
+
+- Measured scaling requirements.
+- Independent deployment needs.
+- Persistent connection requirements.
+- Workflow execution constraints.
+- Security isolation.
+- Team ownership.
+- Operational reliability.
+- Cost efficiency.
+
+The public website remains independent regardless of backend
+architecture evolution.
+
+### 42.3 Hybrid Serverless Evolution
+
+A future backend may combine:
+
+- Serverless HTTP endpoints.
+- Durable managed workflows.
+- Dedicated long-running workers.
+- Persistent MCP connections where required.
+
+The architecture should evolve according to actual workloads
+rather than treating serverless as an absolute restriction.
+
+---
+
+## 43. User Experience and Interface Direction
+
+Concur should feel like a consumer productivity application,
+not an infrastructure dashboard.
+
+### 43.1 Design Characteristics
+
+- Minimal interface.
+- Calm neutral colors.
+- Clear typography.
+- Accessible contrast.
+- Low visual noise.
+- Consistent navigation.
+- Contextual actions.
+- Understandable status indicators.
+- Helpful empty states.
+- Progressive disclosure of advanced settings.
+
+### 43.2 Main Navigation
+
+```text
+Concur
+│
+├── New Conversation
+├── Conversations
+├── Assistants
+├── Memory
+├── Tasks
+├── Activity
+├── Notifications
+└── Settings
+```
+
+### 43.3 Example Desktop Layout
+
+```text
+┌────────────────────────────────────────────────────┐
+│ Concur                              Window Actions │
+├──────────────┬─────────────────────────────────────┤
+│              │                                     │
+│ + New Chat   │           Conversation              │
+│              │                                     │
+│ Conversations│  User                               │
+│ Assistants   │  Research this topic.               │
+│ Memory       │                                     │
+│ Tasks        │  OpenAI Dot                         │
+│ Activity     │  I'll ask Grok for another          │
+│              │  perspective.                       │
+│              │                                     │
+│              │  ┌───────────────────────────────┐  │
+│              │  │ Grok Bot                      │  │
+│              │  │ Research task · Completed     │  │
+│              │  │ View result                   │  │
+│              │  └───────────────────────────────┘  │
+│              │                                     │
+│ Settings     │  [ Message...             ] [Send]  │
+└──────────────┴─────────────────────────────────────┘
+```
+
+### 43.4 Onboarding Experience
+
+1. Download Concur.
+2. Install the desktop application.
+3. Create an account or sign in.
+4. Select compatible assistants.
+5. Follow guided connection instructions.
+6. Review requested permissions.
+7. Start the first shared conversation or task.
+
+Users should not need to manually configure transport
+protocols unless required by a provider.
+
+When manual setup is necessary, Concur should provide
+clear, provider-specific instructions.
+
+### 43.5 Daily Usage
+
+Examples:
+
+- Ask one assistant to summarize another assistant's result.
+- Continue a project using previously saved context.
+- Compare recommendations from multiple assistants.
+- Delegate research and review the completed task later.
+- Save useful information into workspace memory.
+- Revoke an assistant's access when it is no longer needed.
+
+### 43.6 Accessibility
+
+- Keyboard navigation.
+- Visible focus indicators.
+- Screen reader support.
+- Accessible dialogs.
+- Readable typography.
+- Reduced-motion support.
+- Light and dark appearances.
+- Clear status text rather than color-only indicators.
+
+---
+
+## 44. Risks and Limitations
+
+| Risk | Mitigation |
+|---|---|
+| Provider integration restrictions | Validate eligibility before implementation |
+| Consumer subscription limitations | Clearly distinguish subscriptions from APIs |
+| Provider API changes | Isolate provider-specific adapters |
+| Incomplete MCP support | Capability detection and fallback workflows |
+| Serverless execution limits | Durable asynchronous processing |
+| Cold starts | Monitor latency and optimize initialization |
+| High integration costs | Quotas, budgets, and usage monitoring |
+| Context leakage | Scoped access and workspace isolation |
+| Prompt injection | Treat AI output as untrusted input |
+| Duplicate task execution | Idempotency and reconciliation |
+| Infinite assistant delegation | Depth, duration, and concurrency limits |
+| Database growth | Retention, pagination, and indexing |
+| Desktop offline state | Controlled caching and reconnection |
+| Native notification limitations | Persistent cloud notification history |
+| Vendor lock-in | Infrastructure interfaces and modular adapters |
+| Complex user onboarding | Guided setup and capability explanations |
+| Unsupported persistent connections | Managed transport or dedicated services |
+
+### 44.1 Critical Product Validation
+
+The greatest initial risk is not the desktop framework or
+the database.
+
+It is whether the intended AI assistants can communicate
+through officially supported integration mechanisms while
+meeting the desired user experience.
+
+A working proof of concept involving two assistants should
+precede substantial investment in advanced product features.
+
+---
+
+## 45. Technical References
+
+### Desktop
+
+- Tauri: https://v2.tauri.app/
+- Tauri prerequisites: https://v2.tauri.app/start/prerequisites/
+- Tauri Vite integration: https://v2.tauri.app/start/frontend/vite/
+- Tauri development: https://v2.tauri.app/develop/
+- Tauri updater: https://v2.tauri.app/plugin/updater/
+- Vite: https://vite.dev/
+- React: https://react.dev/
+- Rust: https://www.rust-lang.org/
+
+### Frontend and Website
+
+- Next.js: https://nextjs.org/docs
+- Next.js static exports: https://nextjs.org/docs/app/guides/static-exports
+- Tailwind CSS: https://tailwindcss.com/
+- shadcn/ui: https://ui.shadcn.com/
+- TanStack Router: https://tanstack.com/router
+- TanStack Query: https://tanstack.com/query
+- Zustand: https://zustand.docs.pmnd.rs/
+
+### Backend and Infrastructure
+
+- MongoDB: https://www.mongodb.com/docs/
+- MongoDB Atlas: https://www.mongodb.com/atlas
+- Better Auth: https://www.better-auth.com/
+- Inngest: https://www.inngest.com/docs
+- Vercel: https://vercel.com/docs
+- Zod: https://zod.dev/
+- Sentry: https://docs.sentry.io/
+
+### Interoperability
+
+- Model Context Protocol: https://modelcontextprotocol.io/
+- MCP TypeScript SDK: https://github.com/modelcontextprotocol/typescript-sdk
+- OpenAI Developers: https://developers.openai.com/
+- OpenAI MCP Events: https://developers.openai.com/plugins/build/mcp-events
+- Grok documentation: https://docs.grok.com/
+- Grok Bot MCP: https://docs.grok.com/grok-bot/mcp
+- Grok Bot routine triggers: https://docs.grok.com/grok-bot/routine-triggers
+
+### Development
+
+- pnpm: https://pnpm.io/
+- Turborepo: https://turborepo.com/
+- GitHub Actions: https://docs.github.com/actions
+- Docker: https://docs.docker.com/
+- Vitest: https://vitest.dev/
+- Playwright: https://playwright.dev/
+
+Provider documentation, supported features, and deployment
+requirements should be reviewed during implementation.
+
+---
+
+## 46. Architecture Summary
+
+Concur is a desktop-first AI interoperability platform that
+centralizes shared context, memory, tasks, and communication
+between compatible AI assistants.
+
+The architecture separates product presentation, desktop
+interaction, and cloud responsibilities.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"darkMode":true,"background":"#18181b","primaryColor":"#27272a","primaryTextColor":"#e4e4e7","primaryBorderColor":"#52525b","lineColor":"#a1a1aa","secondaryColor":"#303030","tertiaryColor":"#202024","clusterBkg":"#202024","clusterBorder":"#52525b"}}}%%
+flowchart TD
+    U["User"]
+
+    subgraph WEB["Public Marketing"]
+        W["Next.js Static Website"]
+        DL["Desktop Download"]
+        W --> DL
+    end
+
+    subgraph DESKTOP["Primary Application"]
+        D["Concur Desktop"]
+        UI["React + Vite"]
+        T["Tauri + Rust"]
+
+        D --- UI
+        D --- T
+    end
+
+    subgraph CLOUD["Serverless Modular Monolith"]
+        C["Concur Cloud"]
+        A["Authentication"]
+        M["Shared Memory"]
+        O["Orchestration"]
+        MCP["MCP and Integrations"]
+        N["Notifications"]
+
+        C --- A
+        C --- M
+        C --- O
+        C --- MCP
+        C --- N
+    end
+
+    subgraph INFRA["Managed Infrastructure"]
+        DB[("MongoDB Atlas")]
+        WF["Inngest"]
+        S3[("Object Storage")]
+    end
+
+    subgraph AI["Compatible AI Assistants"]
+        OA["OpenAI Dot"]
+        G["Grok Bot"]
+        OB["Open Bot"]
+        OT["Other Assistants"]
+    end
+
+    U --> W
+    DL -. "Install" .-> D
+
+    U --> D
+    D <--> C
+
+    C <--> DB
+    C <--> WF
+    C <--> S3
+
+    MCP <--> OA
+    MCP <--> G
+    MCP <--> OB
+    MCP <--> OT
+```
+
+### Final Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Public website | Next.js static export |
+| Desktop framework | Tauri v2 |
+| Desktop frontend | React + Vite |
+| Native functionality | Rust |
+| Language | TypeScript |
+| Styling | Tailwind CSS + shadcn/ui |
+| Desktop routing | TanStack Router |
+| Server state | TanStack Query |
+| Client state | Zustand |
+| Cloud backend | Next.js Route Handlers |
+| Backend architecture | Serverless Modular Monolith |
+| Authentication | Better Auth |
+| Database | MongoDB Atlas |
+| AI interoperability | MCP + supported provider integrations |
+| Background workflows | Inngest |
+| Object storage | S3-compatible storage |
+| Repository | pnpm monorepo |
+| Cloud hosting | Vercel |
+| Website hosting | Vercel static hosting |
+| Desktop distribution | GitHub Actions + public releases |
+
+### Final Architectural Rules
+
+1. The public website is exclusively a static public-facing
+   marketing and distribution application.
+
+2. The desktop application is the primary user-facing product.
+
+3. The cloud application owns all backend business logic.
+
+4. Only the cloud application accesses the primary database.
+
+5. Authentication UX belongs to the desktop application,
+   with authentication processing and necessary authorization
+   callbacks handled by the cloud.
+
+6. MCP, provider integrations, orchestration, notifications,
+   and durable workflows belong to the cloud application.
+
+7. The three applications are independently deployable.
+
+8. Shared packages contain reusable contracts, components,
+   and utilities without violating application boundaries.
+
+9. Assistant integrations use supported and authorized
+   provider capabilities.
+
+10. Concur remains accessible to non-technical users.
+
+11. Context and permissions remain under user control.
+
+12. Architecture complexity evolves according to demonstrated
+    product requirements.
+
+---
+
+> Concur is not another AI assistant.
+>
+> It is the shared workspace and coordination layer that
+> allows compatible AI assistants to work together.

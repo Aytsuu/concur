@@ -1,4 +1,5 @@
 {
+  "extends": "@concur/config/typescript/base.json",
   "compilerOptions": {
     "target": "ES2017",
     "lib": [
