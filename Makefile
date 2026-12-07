@@ -22,7 +22,7 @@ endif
 
 .PHONY: help stack stack-run stack-stop stack-stop-docker
 help:
-	@Write-Output 'make stack run          Start MongoDB, cloud, and desktop app'
+	@Write-Output 'make stack run          Start MongoDB, cloud, desktop, and configured worker/tunnel'
 	@Write-Output 'make stack stop         Stop this worktree stack; keep database data'
 	@Write-Output 'make stack stop docker  Also quit Docker Desktop (affects other projects)'
 

@@ -7,6 +7,8 @@ $stateFile = Join-Path $stateDir 'stack.json'
 $composeFile = Join-Path $root 'compose.yaml'
 $startedCloud = $false
 $startedDesktop = $false
+$startedWorker = $false
+$startedNgrok = $false
 Set-Location -LiteralPath $root
 
 function Test-DockerEngine {
@@ -66,12 +68,24 @@ function Get-WebsiteUrl {
     return 'http://localhost:3000'
 }
 
+function Get-CloudSetting {
+    param([string]$Name)
+    $value = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    if ($value) { return $value }
+    $envFile = Join-Path $root 'apps\cloud\.env.local'
+    if (Test-Path -LiteralPath $envFile) {
+        $line = Select-String -LiteralPath $envFile -Pattern "^\s*$Name\s*=\s*(.*?)\s*$" | Select-Object -Last 1
+        if ($line) { return $line.Matches[0].Groups[1].Value.Trim().Trim('"').Trim("'") }
+    }
+    return $null
+}
+
 # Cloud-only configuration must not be inherited by either public frontend.
 function Start-FrontendProcess {
     param([hashtable]$Parameters)
     $saved = @{}
     $names = @('MONGODB_URI', 'MONGODB_DATABASE', 'BETTER_AUTH_SECRET', 'BETTER_AUTH_URL',
-        'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CREDENTIAL_ENCRYPTION_KEY',
+        'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CREDENTIAL_ENCRYPTION_KEY', 'CONCUR_WEBHOOK_ENCRYPTION_KEY',
         'INNGEST_EVENT_KEY', 'INNGEST_SIGNING_KEY', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY')
     try {
         foreach ($name in $names) {
@@ -95,13 +109,31 @@ try {
     if (-not (Test-Path -LiteralPath $cloudNext)) { throw 'Cloud dependencies are missing. Run pnpm install first.' }
     $tauri = Join-Path $root 'apps\desktop\node_modules\@tauri-apps\cli\tauri.js'
     if (-not (Test-Path -LiteralPath $tauri)) { throw 'The Tauri CLI is not installed. Run pnpm install first.' }
+    $publicUrl = Get-CloudSetting -Name 'CONCUR_PUBLIC_URL'
+    if ($publicUrl) {
+        $publicUri = $null
+        if (-not [Uri]::TryCreate($publicUrl, [UriKind]::Absolute, [ref]$publicUri) -or
+            $publicUri.Scheme -ne 'https' -or $publicUri.UserInfo -or $publicUri.AbsolutePath -ne '/' -or $publicUri.Query -or $publicUri.Fragment) {
+            throw 'CONCUR_PUBLIC_URL must be an HTTPS origin without credentials, path, query, or fragment.'
+        }
+        $publicUrl = $publicUri.GetLeftPart([UriPartial]::Authority)
+        $ngrokCommand = Get-Command ngrok.exe -ErrorAction SilentlyContinue
+        if (-not $ngrokCommand) { throw 'ngrok is required when CONCUR_PUBLIC_URL is configured.' }
+    }
+    $webhookKey = Get-CloudSetting -Name 'CONCUR_WEBHOOK_ENCRYPTION_KEY'
+    if ($publicUrl -and -not $webhookKey) { throw 'Set CONCUR_WEBHOOK_ENCRYPTION_KEY in apps/cloud/.env.local before enabling the public MCP endpoint.' }
+    if ($webhookKey) {
+        try { $keyBytes = [Convert]::FromBase64String($webhookKey) } catch { throw 'CONCUR_WEBHOOK_ENCRYPTION_KEY must be base64-encoded 32-byte key material.' }
+        if ($keyBytes.Length -ne 32) { throw 'CONCUR_WEBHOOK_ENCRYPTION_KEY must be base64-encoded 32-byte key material.' }
+        $env:CONCUR_WEBHOOK_ENCRYPTION_KEY = $webhookKey
+    }
     if (-not (Get-Command cargo.exe -ErrorAction SilentlyContinue)) {
         $cargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
         if (-not (Test-Path -LiteralPath (Join-Path $cargoBin 'cargo.exe'))) { throw 'Cargo is required for the desktop app. Install Rust with rustup and restart your terminal.' }
         $env:PATH = "$cargoBin;$env:PATH"
     }
     New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
-    $state = [ordered]@{ project = $identity.Project; cloudPort = [int]$identity.CloudPort; mongoPort = [int]$identity.MongoPort; desktopPort = [int]$identity.DesktopPort; cloud = $null; desktop = $null }
+    $state = [ordered]@{ project = $identity.Project; cloudPort = [int]$identity.CloudPort; mongoPort = [int]$identity.MongoPort; desktopPort = [int]$identity.DesktopPort; publicUrl = $publicUrl; cloud = $null; desktop = $null; worker = $null; ngrok = $null }
     if (Test-Path -LiteralPath $stateFile) {
         $old = Get-Content -Raw -LiteralPath $stateFile | ConvertFrom-Json
         if ($old.project -ne $identity.Project) { throw 'The saved stack state belongs to another worktree; inspect .stack/stack.json.' }
@@ -110,6 +142,11 @@ try {
         if ($old.desktopPort) { $state.desktopPort = [int]$old.desktopPort }
         if ($old.cloud) { $state.cloud = $old.cloud }
         if ($old.desktop) { $state.desktop = $old.desktop }
+        if ($old.worker) { $state.worker = $old.worker }
+        if ($old.ngrok) { $state.ngrok = $old.ngrok }
+        if (($old.publicUrl -ne $publicUrl) -and ((Get-TrackedProcess -Record $old.cloud) -or (Get-TrackedProcess -Record $old.desktop) -or (Get-TrackedProcess -Record $old.ngrok))) {
+            throw 'The public cloud origin changed while this worktree stack is running. Run make stack stop, then make stack run.'
+        }
     }
 
     if (-not (Test-DockerEngine)) {
@@ -136,8 +173,13 @@ try {
 
     $cloudProcess = if ($state.cloud) { Get-TrackedProcess -Record $state.cloud } else { $null }
     $desktopProcess = if ($state.desktop) { Get-TrackedProcess -Record $state.desktop } else { $null }
+    $workerProcess = if ($state.worker) { Get-TrackedProcess -Record $state.worker } else { $null }
+    $ngrokProcess = if ($state.ngrok) { Get-TrackedProcess -Record $state.ngrok } else { $null }
     if ($cloudProcess -and ($state.mongoPort -ne $previousMongoPort -or [int]$state.cloud.mongoPort -ne $state.mongoPort)) {
         throw 'MongoDB port changed while this worktree cloud server is running. Run make stack stop, then make stack run.'
+    }
+    if ($workerProcess -and [int]$state.worker.mongoPort -ne $state.mongoPort) {
+        throw 'MongoDB port changed while this worktree delivery worker is running. Run make stack stop, then make stack run.'
     }
     if (-not $cloudProcess) {
         $state.cloud = $null
@@ -145,6 +187,9 @@ try {
     }
     if ($desktopProcess -and [int]$state.desktop.cloudPort -ne $state.cloudPort) {
         throw 'The cloud port changed while this worktree desktop app is running. Run make stack stop, then make stack run.'
+    }
+    if ($ngrokProcess -and [int]$state.ngrok.cloudPort -ne $state.cloudPort) {
+        throw 'The cloud port changed while this worktree ngrok endpoint is running. Run make stack stop, then make stack run.'
     }
     if (-not $desktopProcess) {
         $state.desktop = $null
@@ -164,17 +209,15 @@ try {
         Start-Sleep -Seconds 2
     } while ($true)
 
+    $env:MONGODB_URI = "mongodb://127.0.0.1:$($state.mongoPort)/?replicaSet=rs0&directConnection=true"
+    $env:CONCUR_STACK_ID = $identity.Project
+    $database = Get-CloudSetting -Name 'MONGODB_DATABASE'
+    $env:MONGODB_DATABASE = if ($database) { $database } else { 'concur' }
+    $cloudOrigin = if ($publicUrl) { $publicUrl } else { "http://localhost:$($state.cloudPort)" }
+    $env:MCP_AUTH_ENABLED = if ($publicUrl) { 'true' } else { 'false' }
+    if ($publicUrl) { $env:CONCUR_PUBLIC_URL = $publicUrl }
     if (-not $cloudProcess) {
-        $env:MONGODB_URI = "mongodb://127.0.0.1:$($state.mongoPort)/?replicaSet=rs0&directConnection=true"
-        if (-not $env:MONGODB_DATABASE) {
-        $envFile = Join-Path $root 'apps\cloud\.env.local'
-        if (Test-Path -LiteralPath $envFile) {
-            $line = Select-String -LiteralPath $envFile -Pattern '^\s*MONGODB_DATABASE\s*=\s*([^#\r\n]+)' | Select-Object -First 1
-            if ($line) { $env:MONGODB_DATABASE = $line.Matches[0].Groups[1].Value.Trim().Trim('"').Trim("'") }
-        }
-        if (-not $env:MONGODB_DATABASE) { $env:MONGODB_DATABASE = 'concur' }
-        }
-        $env:BETTER_AUTH_URL = "http://localhost:$($state.cloudPort)"
+        $env:BETTER_AUTH_URL = $cloudOrigin
         $env:APP_URL = $env:BETTER_AUTH_URL
         $env:WEBSITE_URL = Get-WebsiteUrl -Name 'WEBSITE_URL' -EnvFile (Join-Path $root 'apps\cloud\.env.local')
         Write-Host "Starting cloud server on port $($state.cloudPort)..."
@@ -196,11 +239,48 @@ try {
         Start-Sleep -Seconds 1
     } while ($true)
 
+    if ($webhookKey -and -not $workerProcess) {
+        $worker = Join-Path $root 'apps\cloud\src\infrastructure\delivery\worker.mjs'
+        if (-not (Test-Path -LiteralPath $worker)) { throw 'Delivery worker is missing; ensure the workspace is fully installed.' }
+        Write-Host 'Starting the delivery worker...'
+        $workerProcess = Start-Process -FilePath (Get-Command node.exe).Source -ArgumentList @('--env-file-if-exists=.env.local', "`"$worker`"") -WorkingDirectory (Join-Path $root 'apps\cloud') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateDir 'worker.log') -RedirectStandardError (Join-Path $stateDir 'worker-error.log')
+        $state.worker = [ordered]@{ pid = $workerProcess.Id; startTicks = $workerProcess.StartTime.ToUniversalTime().Ticks; mongoPort = $state.mongoPort }
+        $startedWorker = $true
+        Save-StackState
+        Start-Sleep -Milliseconds 500
+        if (-not (Get-TrackedProcess -Record $state.worker)) { throw 'The delivery worker exited. Check .stack/worker-error.log.' }
+    }
+
+    if ($publicUrl -and -not $ngrokProcess) {
+        Write-Host 'Starting the worktree ngrok endpoint...'
+        $ngrokPath = if ($ngrokCommand.Source) { $ngrokCommand.Source } else { $ngrokCommand.Name }
+        $ngrokProcess = Start-FrontendProcess -Parameters @{
+            FilePath = $ngrokPath; ArgumentList = @('http', "http://127.0.0.1:$($state.cloudPort)", '--url', $publicUrl, '--inspect=false', '--log', 'stdout')
+            WorkingDirectory = $root; WindowStyle = 'Hidden'; PassThru = $true
+            RedirectStandardOutput = (Join-Path $stateDir 'ngrok.log'); RedirectStandardError = (Join-Path $stateDir 'ngrok-error.log')
+        }
+        $state.ngrok = [ordered]@{ pid = $ngrokProcess.Id; startTicks = $ngrokProcess.StartTime.ToUniversalTime().Ticks; cloudPort = $state.cloudPort }
+        $startedNgrok = $true
+        Save-StackState
+    }
+    if ($publicUrl) {
+        $deadline = (Get-Date).AddSeconds(45)
+        do {
+            if (-not (Get-TrackedProcess -Record $state.ngrok)) { throw 'ngrok exited. Check .stack/ngrok-error.log; the hostname may be in use by another worktree.' }
+            try {
+                $response = Invoke-WebRequest -UseBasicParsing -Uri "$publicUrl/api/health" -TimeoutSec 3 -Headers @{ 'ngrok-skip-browser-warning' = '1' }
+                if ($response.StatusCode -eq 200 -and $response.Headers['X-Concur-Stack'] -eq $identity.Project) { break }
+            } catch { }
+            if ((Get-Date) -ge $deadline) { throw 'The ngrok endpoint did not become ready. Check .stack/ngrok.log; the hostname may be in use by another worktree.' }
+            Start-Sleep -Seconds 1
+        } while ($true)
+    }
+
     if (-not $desktopProcess) {
         Write-Host "Starting the desktop app (Vite port $($state.desktopPort))..."
         $env:CONCUR_DESKTOP_PORT = [string]$state.desktopPort
         $env:VITE_CONCUR_WEBSITE_URL = Get-WebsiteUrl -Name 'VITE_CONCUR_WEBSITE_URL' -EnvFile (Join-Path $root 'apps\desktop\.env.local')
-        $env:VITE_CONCUR_CLOUD_URL = "http://localhost:$($state.cloudPort)"
+        $env:VITE_CONCUR_CLOUD_URL = $cloudOrigin
         $env:CONCUR_CLOUD_URL = $env:VITE_CONCUR_CLOUD_URL
         $env:VITE_CONCUR_API_URL = "$($env:VITE_CONCUR_CLOUD_URL)/api"
         $override = Join-Path $stateDir 'tauri.dev.json'
@@ -227,7 +307,7 @@ try {
         if ((Get-Date) -ge $deadline) { throw 'The desktop app did not start. Check .stack/desktop-error.log and .stack/desktop.log.' }
         Start-Sleep -Seconds 1
     } while ($true)
-    Write-Host "Cloud: http://localhost:$($state.cloudPort)"
+    Write-Host "Cloud: $cloudOrigin"
     Write-Host "MongoDB: 127.0.0.1:$($state.mongoPort) (project $($identity.Project))"
     Write-Host "Desktop app started (frontend port $($state.desktopPort))."
 } catch {
@@ -242,6 +322,20 @@ try {
             $state.desktop = $null
             Save-StackState
         } catch { Write-Warning "Desktop cleanup failed; run make stack stop. $($_.Exception.Message)" }
+    }
+    foreach ($name in @('ngrok', 'worker')) {
+        $started = if ($name -eq 'ngrok') { $startedNgrok } else { $startedWorker }
+        if ($started -and $state.$name) {
+            try {
+                $process = Get-TrackedProcess -Record $state.$name
+                if ($process) {
+                    & taskkill.exe /PID $process.Id /T /F | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw "Failed to stop the newly started $name process." }
+                }
+                $state.$name = $null
+                Save-StackState
+            } catch { Write-Warning "$name cleanup failed; run make stack stop. $($_.Exception.Message)" }
+        }
     }
     if ($startedCloud -and $state.cloud) {
         try {

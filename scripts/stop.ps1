@@ -25,7 +25,7 @@ try {
     if (Test-Path -LiteralPath $stateFile) {
         $state = Get-Content -Raw -LiteralPath $stateFile | ConvertFrom-Json
         if ($state.project -ne $identity.Project) { throw 'The saved stack state belongs to another worktree; refusing to stop its processes.' }
-        foreach ($name in @('desktop', 'cloud')) {
+        foreach ($name in @('desktop', 'ngrok', 'worker', 'cloud')) {
             if (-not $state.PSObject.Properties[$name] -or -not $state.$name) {
                 Write-Host "The $name process is not running."
                 continue

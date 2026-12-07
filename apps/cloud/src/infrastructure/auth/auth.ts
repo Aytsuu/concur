@@ -1,7 +1,10 @@
 import "server-only";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth/minimal";
-import { bearer } from "better-auth/plugins";
+import { bearer, jwt } from "better-auth/plugins";
+import { mcp } from "@better-auth/mcp";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { tauri } from "tauri-plugin-better-auth";
 import { getDatabase, getMongoClient } from "@/infrastructure/database/mongodb";
 
@@ -23,12 +26,32 @@ function createAuth() {
   return betterAuth({
     secret,
     baseURL: url.origin,
+    disabledPaths: ["/token"],
     database: mongodbAdapter(getDatabase(), { client: getMongoClient() }),
     emailAndPassword: { enabled: false },
     socialProviders: { google: { clientId, clientSecret } },
     session: { expiresIn: 60 * 60 * 24 * 400, updateAge: 60 * 60 * 24 },
     account: { encryptOAuthTokens: true },
-    plugins: [bearer(), tauri({ clientID: "com.concur.desktop", authorizeOrigins: [url.origin] })],
+    plugins: [
+      bearer(),
+      tauri({ clientID: "com.concur.desktop", authorizeOrigins: [url.origin] }),
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        loginPage: "/auth/mcp/login",
+        consentPage: "/auth/mcp/consent",
+        resource: `${url.origin}/mcp`,
+        scopes: ["openid", "profile", "mcp:tools"],
+        assertionClockTolerance: 10,
+        grantTypes: ["authorization_code"],
+        accessTokenExpiresIn: 24 * 60 * 60,
+        advertisedMetadata: { token_endpoint_auth_methods_supported: ["private_key_jwt"] },
+      }),
+      cimd({
+        fetchClientMetadataResource,
+        metadataProfile: "mcp-2026-07-28",
+        isMetadataDocumentUrlAllowed: (clientId) => Boolean(process.env.MCP_DOT_CLIENT_ID && clientId === process.env.MCP_DOT_CLIENT_ID),
+      }),
+    ],
     rateLimit: { enabled: true, storage: "database" },
   });
 }

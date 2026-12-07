@@ -6,7 +6,7 @@ Concur is a desktop-first workspace in a pnpm monorepo. Its applications have se
 - `apps/desktop`: Tauri application with a React and Vite frontend.
 - `apps/cloud`: Next.js serverless backend for cloud APIs, MongoDB, and the existing authentication foundation.
 
-The product architecture and phased roadmap are in [CONCEPT.md](CONCEPT.md). Provider integrations remain future work.
+The product architecture and phased roadmap are in [CONCEPT.md](CONCEPT.md).
 
 ## Getting started
 
@@ -34,6 +34,16 @@ make stack stop docker  # Also quit Docker Desktop
 ```
 
 The optional Docker shutdown affects **all** projects and worktrees. A normal stop preserves the worktree's MongoDB volume. Each worktree gets a separate Compose project, MongoDB volume, application ports, and tracked process records. Selected ports and logs are in its ignored `.stack` directory. The MongoDB replica set is initialized automatically; its localhost-only development container does not require authentication and must not be exposed publicly. Run `pnpm dev:web` separately when you need the website; it is not managed by the stack.
+
+For assistant integrations, install and authenticate the ngrok CLI, then configure `CONCUR_PUBLIC_URL` in `apps/cloud/.env.local` to that worktree's stable ngrok HTTPS origin. Set `CONCUR_WEBHOOK_ENCRYPTION_KEY` to a unique base64-encoded 32-byte random key. For Dot, also set `MCP_DOT_CLIENT_ID` to the verified OpenAI client ID. A key can be generated locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`; keep it private and stable across restarts so stored connection credentials remain decryptable. The configured key enables the delivery worker even without ngrok; the public URL additionally enables MCP and starts the tunnel. Without these settings the normal local stack remains private and usable.
+
+Register `https://<your-ngrok-host>/api/auth/callback/google` and `https://<your-ngrok-host>/api/grok-auth/callback/google` with the Google OAuth web client, and register `https://<your-ngrok-host>/mcp` in the developer-owned Dot plugin. The developer registers the integration; users authorize access and configure monitoring through the provider. Restart the worktree stack after changing its public origin. ngrok's free dev domain can only point to one worktree at a time; use a different hostname for each simultaneous public stack. The tunnel and worker are stopped with the worktree stack. Their logs are in `.stack`; treat those logs as private.
+
+For Grok Bot, set `GROK_MCP_REDIRECT_URI` in `apps/cloud/.env.local` to the exact HTTPS OAuth redirect URI supplied by the Grok Bot connector. This callback must be verified against the actual provider; the current Grok Bot setup has not yet been verified end to end. Restart the stack after setting it. Use Concur's guided setup to enter the webhook routine URL and key provided by Grok. The setup also supplies a separate MCP server URL and one-time OAuth client credentials for Grok's custom connector; complete Google sign-in and consent to authorize replies. Grok's webhook response acknowledges receipt, not a completed reply, and a connection test can start a real Bot run. If a delivery result is uncertain, review it before retrying because Grok may have started the run. Routine credentials and OAuth client secrets are per user and should not be put into environment files or shared in chat.
+
+The stack disables ngrok's HTTP request inspection so the local inspector does not retain OAuth credentials or webhook setup requests. This change applies when the tunnel is restarted.
+
+Assistant MCP access tokens expire after 24 hours. Refresh tokens are disabled in this proof of concept, so reconnecting may require the user to authorize the assistant again after expiration. Disconnecting revokes its existing access; deliveries already in flight cannot be recalled.
 
 The cloud `WEBSITE_URL` and desktop `VITE_CONCUR_WEBSITE_URL` default to `http://localhost:3000`; set them in the respective app's `.env.local` or process environment if your standalone website runs elsewhere. The stack does not start or stop the website.
 
@@ -66,6 +76,8 @@ node --test tests/mongodb.integration.test.mjs
 The test creates and removes a uniquely named temporary database. `pnpm build:desktop` builds the native desktop application using Tauri.
 
 The authentication integration test is also opt-in and must use an isolated local cloud server and database. Start a separate cloud server with `MONGODB_URI`, a dedicated `MONGODB_DATABASE` matching `concur_auth_test_[a-z0-9]+`, a unique `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` set to its exact local origin, and synthetic Google client credentials. Set `AUTH_TEST_URL`, `AUTH_TEST_SECRET`, `AUTH_TEST_MONGODB_URI`, and `AUTH_TEST_DATABASE` to the corresponding values, then run `node --test tests/auth.integration.test.mjs`. The test modifies records in that dedicated database; it does not perform a real Google login.
+
+To test the assistant flow, use a separate cloud server and a dedicated database with the same `concur_auth_test_` naming pattern. Configure its MongoDB URI, database name, local `BETTER_AUTH_URL`, test-only `BETTER_AUTH_SECRET`, synthetic Google credentials, `MCP_AUTH_ENABLED=true`, and a synthetic `MCP_DOT_CLIENT_ID`. Set `MCP_TEST_URL`, `MCP_TEST_MONGODB_URI`, `MCP_TEST_DATABASE`, `MCP_TEST_SECRET`, and `MCP_TEST_CLIENT_ID` to the matching values, then run `node --test tests/mcp.integration.test.mjs`. The suite uses a generated signing key and a test-only assistant transport; it does not connect to Dot or exercise external webhook TLS.
 
 ## Shared packages
 

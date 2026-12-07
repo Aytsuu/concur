@@ -113,13 +113,13 @@ function invokeStopWithCloud(staleCloud) {
       ". $env:TEST_COMMON",
       "$global:calls = [System.Collections.Generic.List[string]]::new()",
       "$global:fakeStart = [DateTime]::UtcNow",
-      "function global:Get-Process { [CmdletBinding()] param([int]$Id) if ($Id -notin 1001,1002,1003) { throw 'Unknown process' }; [pscustomobject]@{ Id=$Id; StartTime=$global:fakeStart } }",
+      "function global:Get-Process { [CmdletBinding()] param([int]$Id) if ($Id -notin 1001,1002,1003,1004,1005) { throw 'Unknown process' }; [pscustomobject]@{ Id=$Id; StartTime=$global:fakeStart } }",
       "function global:docker { $global:calls.Add(('docker ' + ($args -join ' '))); $global:LASTEXITCODE = 0 }",
       "function global:taskkill.exe { $global:calls.Add(('taskkill ' + ($args -join ' '))); $global:LASTEXITCODE = 0 }",
       "$identity = Get-StackIdentity -Root $env:TEST_ROOT",
       "$ticks = $global:fakeStart.Ticks",
       "$cloudTicks = if ($env:TEST_STALE -eq '1') { $ticks - 10000000 } else { $ticks }",
-      "$state = @{ project=$identity.Project; mongoPort=$identity.MongoPort; web=@{pid=1001;startTicks=$ticks}; desktop=@{pid=1002;startTicks=$ticks}; cloud=@{pid=1003;startTicks=$cloudTicks} }",
+      "$state = @{ project=$identity.Project; mongoPort=$identity.MongoPort; web=@{pid=1001;startTicks=$ticks}; desktop=@{pid=1002;startTicks=$ticks}; cloud=@{pid=1003;startTicks=$cloudTicks}; worker=@{pid=1004;startTicks=$ticks}; ngrok=@{pid=1005;startTicks=$ticks} }",
       "$state | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $env:TEST_STATE -Encoding UTF8",
       "& $env:TEST_STOP",
       "if (-not $?) { exit 1 }",
@@ -148,11 +148,13 @@ function invokeStopWithCloud(staleCloud) {
 test("stop terminates and clears cloud and desktop without touching a legacy web process", () => {
   const result = invokeStopWithCloud(false);
   assert.ok(!result.calls.includes("taskkill /PID 1001 /T /F"));
-  for (const pid of [1002, 1003]) {
+  for (const pid of [1002, 1003, 1004, 1005]) {
     assert.ok(result.calls.includes(`taskkill /PID ${pid} /T /F`));
   }
   assert.equal(result.state.cloud, null);
   assert.equal(result.state.desktop, null);
+  assert.equal(result.state.worker, null);
+  assert.equal(result.state.ngrok, null);
 });
 
 test("stop rejects a stale cloud PID without affecting the other processes", () => {

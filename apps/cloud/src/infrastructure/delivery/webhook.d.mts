@@ -1,0 +1,10 @@
+export type WebhookSubscription = { id: string; url: string; secret: string; previousSecret?: string };
+export function isPublicAddress(address: string): boolean;
+export function validateCallbackUrl(value: string): URL;
+export function encryptSecret(secret: string): string;
+export function decryptSecret(value: string): string;
+export function signBody(secret: string, eventId: string, timestamp: string, body: string): string;
+export function signatureHeader(secret: string, previousSecret: string | undefined, eventId: string, timestamp: string, body: string): string;
+export function withDeadline<T>(promise: Promise<T>, signal: AbortSignal): Promise<T>;
+export function sendWebhook(subscription: WebhookSubscription, eventId: string, body: string): Promise<{status: number; body: string}>;
+export function verifyCallback(subscription: WebhookSubscription): Promise<void>;

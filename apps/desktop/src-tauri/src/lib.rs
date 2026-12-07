@@ -62,6 +62,11 @@ fn complete_onboarding(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|_| "Unable to save onboarding state".into())
 }
 
+#[tauri::command]
+fn get_cloud_origin() -> String {
+    cloud_origin()
+}
+
 async fn revoke_session(token: &str, origin: &str) -> bool {
     // Match the pinned authentication plugin's TLS provider and platform roots.
     #[allow(deprecated)]
@@ -120,11 +125,13 @@ pub fn run() {
                 .scheme(CLIENT_ID)
                 .client_id(CLIENT_ID)
                 .transport(tauri_plugin_better_auth::Transport::Loopback)
+                .api_routes(origin, ["/api/chat/"])
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
             get_onboarding_complete,
             complete_onboarding,
+            get_cloud_origin,
             logout
         ])
         .run(tauri::generate_context!())

@@ -1,17 +1,12 @@
 import { Button } from "@concur/ui";
+import { ChatHome } from "./chat-home";
 import { useDesktopAuth } from "./use-desktop-auth";
 
 export function App() {
   const { view, busy, completeOnboarding, startSignIn, cancelSignIn, logOut, retry } = useDesktopAuth();
 
   if (view.screen === "home") {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6">
-        <h1 className="sr-only">Home</h1>
-        <Button onClick={logOut} disabled={busy}>{busy ? "Signing out..." : "Log out"}</Button>
-        {view.message && <p role="alert" className="text-sm text-destructive">{view.message}</p>}
-      </main>
-    );
+    return <ChatHome onLogOut={logOut} signingOut={busy} error={view.message} />;
   }
 
   return (
