@@ -7,6 +7,7 @@ export type ChatMessage = {
   replyToId?: string;
   deliveryStatus?: "none" | "pending" | "delivered" | "failed";
   grokDeliveryStatus?: "pending" | "delivered" | "failed" | "uncertain";
+  openbotDeliveryStatus?: "pending" | "delivered" | "failed";
 
 };
 

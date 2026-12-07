@@ -1,6 +1,7 @@
 import { Button, Textarea } from "@concur/ui";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { GrokSetup } from "./grok-setup";
+import { OpenBotSetup } from "./openbot-setup";
 import { useChat, type ChatMessage } from "./use-chat";
 
 type ChatHomeProps = { onLogOut: () => void; signingOut: boolean; error?: string };
@@ -15,6 +16,15 @@ function deliveryLabel(message: ChatMessage) {
     case "delivered": return "Accepted by assistant service";
     case "failed": return "Delivery failed";
     case "none": return "No assistants listening";
+    default: return "";
+  }
+}
+
+function openBotDeliveryLabel(message: ChatMessage) {
+  switch (message.openbotDeliveryStatus) {
+    case "pending": return "Sending to OpenBot";
+    case "delivered": return "OpenBot accepted the event; check for a reply.";
+    case "failed": return "OpenBot could not receive this message. Check that its host and routine are available.";
     default: return "";
   }
 }
@@ -58,10 +68,11 @@ export function ChatHome({ onLogOut, signingOut, error: authError }: ChatHomePro
             {connections.map((connection) => (
               <li key={connection.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span>{connection.name}</span>
-                <span className="text-xs text-muted-foreground">{connection.status === "connected" ? (connection.id === "grok" ? "Ready" : "Listening") : connection.status === "authorized" ? (connection.id === "grok" ? "Setup needed" : "Approved") : connection.status === "pending" ? "Pending" : "Not connected"}</span>
+                <span className="text-xs text-muted-foreground">{connection.status === "connected" ? (connection.id === "open" ? "Configured" : connection.id === "grok" ? "Ready" : "Listening") : connection.status === "authorized" ? (connection.id === "grok" || connection.id === "open" ? "Setup needed" : "Approved") : connection.status === "pending" ? "Pending" : "Not connected"}</span>
                 {connection.id === "dot" && connection.status === "authorized" && <p className="w-full text-xs text-muted-foreground">Ask Dot to monitor new Concur messages and reply in Concur.</p>}
                 {connection.id === "dot" && (connection.status === "connected" || connection.status === "authorized") && <Button variant="outline" size="sm" onClick={() => void disconnectDot()} disabled={disconnecting} aria-label="Disconnect Dot">{disconnecting ? "Disconnecting..." : "Disconnect"}</Button>}
                 {connection.id === "grok" && <GrokSetup onChanged={() => void refresh()} connected={connection.status === "connected"} />}
+                {connection.id === "open" && <OpenBotSetup onChanged={() => void refresh()} status={connection.status} />}
               </li>
             ))}
           </ul>
@@ -82,7 +93,7 @@ export function ChatHome({ onLogOut, signingOut, error: authError }: ChatHomePro
             {loading && <p className="my-auto text-center text-sm text-muted-foreground" role="status">Loading conversation...</p>}
             {!loading && messages.length === 0 && <div className="my-auto text-center"><div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-border bg-card"><ChatIcon className="size-5 text-muted-foreground" /></div><h2 className="mt-5 text-xl font-semibold tracking-tight">Start a conversation</h2><p className="mt-2 text-sm text-muted-foreground">Send a message to your connected assistants.</p></div>}
             <ol className="space-y-7" aria-label="Messages">
-              {messages.map((message) => <li key={message.id} className="flex gap-3"><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-xs font-semibold">{message.role === "user" ? "Y" : message.author.slice(0, 1).toUpperCase()}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><span className="text-sm font-semibold">{message.role === "user" ? "You" : message.author}</span><time dateTime={message.createdAt} className="text-xs text-muted-foreground">{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>{deliveryLabel(message) && <span className="text-xs text-muted-foreground">{deliveryLabel(message)}</span>}</div><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p>{(message.grokDeliveryStatus === "uncertain" || message.grokDeliveryStatus === "failed") && <div className="mt-3 space-y-2"><p className="text-xs text-muted-foreground">{message.grokDeliveryStatus === "uncertain" ? "Grok may have received this message. Retrying may start another run." : "Grok did not accept this message."}</p><Button variant="outline" size="sm" onClick={() => void retryGrok(message.id)} disabled={!!retryingMessage}>{retryingMessage === message.id ? "Retrying..." : "Retry Grok delivery"}</Button></div>}</div></li>)}
+              {messages.map((message) => <li key={message.id} className="flex gap-3"><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-xs font-semibold">{message.role === "user" ? "Y" : message.author.slice(0, 1).toUpperCase()}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><span className="text-sm font-semibold">{message.role === "user" ? "You" : message.author}</span><time dateTime={message.createdAt} className="text-xs text-muted-foreground">{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>{deliveryLabel(message) && <span className="text-xs text-muted-foreground">{deliveryLabel(message)}</span>}</div><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p>{openBotDeliveryLabel(message) && <p className="mt-3 text-xs text-muted-foreground">{openBotDeliveryLabel(message)}</p>}{(message.grokDeliveryStatus === "uncertain" || message.grokDeliveryStatus === "failed") && <div className="mt-3 space-y-2"><p className="text-xs text-muted-foreground">{message.grokDeliveryStatus === "uncertain" ? "Grok may have received this message. Retrying may start another run." : "Grok did not accept this message."}</p><Button variant="outline" size="sm" onClick={() => void retryGrok(message.id)} disabled={!!retryingMessage}>{retryingMessage === message.id ? "Retrying..." : "Retry Grok delivery"}</Button></div>}</div></li>)}
             </ol>
             <div ref={bottom} />
           </div>

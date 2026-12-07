@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     if (typeof result.access_token !== "string") return invalid();
     const payload = JSON.parse(Buffer.from(result.access_token.split(".")[1], "base64url").toString("utf8"));
     if (payload.sub !== client._id || payload.azp !== client.clientId || !Number.isInteger(payload.iat) || !Number.isInteger(payload.exp)) return invalid();
-    await getDatabase().collection<{ _id: string; clientId: string; generation: string; tokenIssuedAt: number; expiresAt: Date }>("grok_mcp_bindings").replaceOne({ _id: client._id }, { _id: client._id, clientId: client.clientId, generation: client.generation, tokenIssuedAt: payload.iat, expiresAt: new Date(payload.exp * 1000) }, { upsert: true });
+    await getDatabase().collection<{ _id: string; clientId: string; generation: string; tokenIssuedAt: number; expiresAt: Date }>("grok_mcp_bindings").replaceOne({ _id: client._id }, { clientId: client.clientId, generation: client.generation, tokenIssuedAt: payload.iat, expiresAt: new Date(payload.exp * 1000) }, { upsert: true });
     if (!await activeClient(client.clientId, client._id)) { await getDatabase().collection<{ _id: string }>("grok_mcp_bindings").deleteOne({ _id: client._id }); return invalid(); }
     return response;
   } catch { return invalid(); }

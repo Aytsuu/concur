@@ -4,6 +4,7 @@ import { MongoServerError, ObjectId, type ClientSession } from "mongodb";
 import { getDatabase, getMongoClient } from "@/infrastructure/database/mongodb";
 import { revocationId, type TokenRevocation } from "@/infrastructure/auth/revocation";
 import { grokAuthorized } from "@/infrastructure/delivery/grok-authorization.mjs";
+import { openBotAuthorized } from "@/infrastructure/delivery/openbot-authorization.mjs";
 
 type MessageDocument = {
   _id: ObjectId;
@@ -18,7 +19,7 @@ type MessageDocument = {
 };
 
 type Subscription = { _id: string; ownerId: string; eventName: string; provider?: string; clientId?: string; tokenIssuedAt?: number; verifiedAt: Date; expiresAt: Date };
-type Outbox = { _id: ObjectId; ownerId: string; messageId: string; subscriptionId: string; provider?: "grok"; connectionGeneration?: string; revocationGeneration?: number; createdAt: Date; status: string; attempts: number; nextAttemptAt: Date };
+type Outbox = { _id: ObjectId; ownerId: string; messageId: string; subscriptionId: string; provider?: "grok" | "openbot"; connectionGeneration?: string; revocationGeneration?: number; createdAt: Date; status: string; attempts: number; nextAttemptAt: Date };
 
 const messages = () => getDatabase().collection<MessageDocument>("chat_messages");
 const subscriptions = () => getDatabase().collection<Subscription>("event_subscriptions");
@@ -64,9 +65,11 @@ export async function listMessages(ownerId: string): Promise<ChatMessage[]> {
     if (doc.role !== "user") return present(doc);
     const statuses = deliveries.filter((delivery) => delivery.messageId === doc._id.toHexString()).map((delivery) => delivery.status);
     const grok = deliveries.find((delivery) => delivery.messageId === doc._id.toHexString() && delivery.provider === "grok");
+    const openbot = deliveries.find((delivery) => delivery.messageId === doc._id.toHexString() && delivery.provider === "openbot");
     const deliveryStatus = statuses.length === 0 ? "none" : statuses.includes("failed") || statuses.includes("uncertain") ? "failed" : statuses.every((status) => status === "delivered") ? "delivered" : "pending";
     const grokDeliveryStatus = grok && ["delivered", "failed", "uncertain"].includes(grok.status) ? grok.status as "delivered" | "failed" | "uncertain" : grok ? "pending" : undefined;
-    return { ...present(doc), deliveryStatus, ...(grokDeliveryStatus ? { grokDeliveryStatus } : {}) };
+    const openbotDeliveryStatus = openbot && ["delivered", "failed"].includes(openbot.status) ? openbot.status as "delivered" | "failed" : openbot ? "pending" : undefined;
+    return { ...present(doc), deliveryStatus, ...(grokDeliveryStatus ? { grokDeliveryStatus } : {}), ...(openbotDeliveryStatus ? { openbotDeliveryStatus } : {}) };
   });
 }
 
@@ -99,6 +102,14 @@ export async function sendUserMessage(ownerId: string, text: string, clientMessa
         await outbox().insertOne({
           _id: new ObjectId(), ownerId, messageId: message._id.toHexString(), subscriptionId: `grok:${ownerId}`,
           provider: "grok", connectionGeneration: grok.generation, createdAt: now, status: "pending", attempts: 0, nextAttemptAt: now,
+        }, { session });
+      }
+      const openbot = await getDatabase().collection<{ _id: string; generation: string; authorizationGeneration: string }>("openbot_connections").findOne({ _id: ownerId }, { session });
+      const grant = openbot && await getDatabase().collection<{ _id: string; generation: string; active: boolean }>("openbot_oauth_grants").findOne({ _id: ownerId, active: true, generation: openbot.authorizationGeneration }, { session });
+      if (openbot && grant && await openBotAuthorized(getDatabase(), ownerId, session)) {
+        await outbox().insertOne({
+          _id: new ObjectId(), ownerId, messageId: message._id.toHexString(), subscriptionId: `openbot:${ownerId}`,
+          provider: "openbot", connectionGeneration: openbot.generation, createdAt: now, status: "pending", attempts: 0, nextAttemptAt: now,
         }, { session });
       }
     });
@@ -161,10 +172,14 @@ export async function listConnections(ownerId: string): Promise<AssistantConnect
   }
   const grok = await getDatabase().collection<{ _id: string; generation: string }>("grok_connections").findOne({ _id: ownerId });
   const grokStatus = !grok ? "disconnected" : await grokAuthorized(getDatabase(), ownerId, grok.generation) ? "connected" : "authorized";
+  const openbotAuthorized = await openBotAuthorized(getDatabase(), ownerId);
+  const openbot = await getDatabase().collection<{ _id: string; authorizationGeneration: string }>("openbot_connections").findOne({ _id: ownerId });
+  const openbotGrant = openbot && await getDatabase().collection<{ _id: string; active: boolean; generation: string }>("openbot_oauth_grants").findOne({ _id: ownerId, active: true, generation: openbot.authorizationGeneration });
+  const openbotStatus = !openbotAuthorized ? "disconnected" : openbot && openbotGrant ? "connected" : "authorized";
   return [
     { id: "dot", name: "Dot", status },
     { id: "grok", name: "Grok Bot", status: grokStatus },
-    { id: "open", name: "OpenBot", status: "pending" },
+    { id: "open", name: "OpenBot", status: openbotStatus },
     { id: "devin", name: "Devin Bot", status: "pending" },
     { id: "claude", name: "Claude Duet", status: "pending" },
     { id: "muse", name: "Muse AI", status: "pending" },

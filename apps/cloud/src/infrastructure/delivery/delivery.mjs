@@ -3,12 +3,14 @@ import { ObjectId } from "mongodb";
 import { decryptSecret, sendWebhook } from "./webhook.mjs";
 import { sendGrokWebhook } from "./grok-webhook.mjs";
 import { grokAuthorized } from "./grok-authorization.mjs";
+import { sendOpenBotWebhook } from "./openbot-webhook.mjs";
+import { processOpenBot } from "./openbot-delivery.mjs";
 
 const MAX_ATTEMPTS = 6;
 const LEASE_MS = 30_000;
 
 /** Process a single claim; injected send is for an isolated in-process test receiver. */
-export async function processOne(db, { send = sendWebhook, sendGrok = sendGrokWebhook, now = new Date() } = {}) {
+export async function processOne(db, { send = sendWebhook, sendGrok = sendGrokWebhook, sendOpenBot = sendOpenBotWebhook, now = new Date() } = {}) {
   const outbox = db.collection("chat_outbox");
   const leaseId = randomUUID();
   const item = await outbox.findOneAndUpdate({
@@ -23,6 +25,10 @@ export async function processOne(db, { send = sendWebhook, sendGrok = sendGrokWe
   if (!item) return false;
 
   const match = { _id: item._id, status: "processing", leaseId };
+  if (item.provider === "openbot") {
+    await processOpenBot(db, item, match, now, sendOpenBot);
+    return true;
+  }
   if (item.provider === "grok") {
     // A crashed worker may have sent the request before losing its lease.
     if (item.attempts > 1) {

@@ -11,6 +11,7 @@ export type ChatMessage = {
   replyToId?: string;
   deliveryStatus?: "pending" | "delivered" | "failed" | "none";
   grokDeliveryStatus?: "pending" | "delivered" | "failed" | "uncertain";
+  openbotDeliveryStatus?: "pending" | "delivered" | "failed";
 };
 
 export type Connection = {
