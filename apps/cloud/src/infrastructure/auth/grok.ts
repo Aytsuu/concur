@@ -24,6 +24,9 @@ export async function revokeGrokClient(ownerId: string, session: ClientSession) 
   }
   await db.collection<{ _id: string }>("grok_oauth_clients").deleteOne({ _id: ownerId }, { session });
   await db.collection<{ _id: string }>("grok_mcp_bindings").deleteOne({ _id: ownerId }, { session });
+  await db.collection<{ _id: string }>("grok_persistent_grants").deleteOne({ _id: ownerId }, { session });
+  await db.collection("grok_refresh_bindings").deleteMany({ ownerId }, { session });
+  await db.collection<{ _id: string }>("grok_authorization_epochs").deleteOne({ _id: ownerId }, { session });
 }
 
 export function newGrokCredentials() {

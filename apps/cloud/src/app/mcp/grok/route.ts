@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 const messageId = z.string().regex(/^[a-f\d]{24}$/i);
 type Limit = { _id: string; count: number; expiresAt: Date };
 type GrokClient = { _id: string; clientId: string; generation: string };
-type GrokBinding = { _id: string; clientId: string; generation: string; tokenIssuedAt: number; expiresAt: Date };
+type GrokBinding = { _id: string; clientId: string; generation: string; tokenIssuedAt: number; tokenHash?: string; expiresAt: Date };
 let rateIndex: Promise<string> | undefined;
 
 async function withinLimit(ownerId: string, clientId: string, kind: string, maximum: number) {
@@ -69,12 +69,13 @@ async function handle(request: Request) {
     const connection = await db.collection<{ _id: string; generation: string }>("grok_connections").findOne({ _id: ownerId, generation: client.generation });
     if (!connection) return new Response("Forbidden", { status: 403 });
     const binding = await db.collection<GrokBinding>("grok_mcp_bindings").findOne({ _id: ownerId, clientId, generation: client.generation });
-    if (!binding || binding.tokenIssuedAt !== claims.iat || !(binding.expiresAt instanceof Date) || binding.expiresAt <= new Date()) return new Response("Forbidden", { status: 403 });
+    const token = incoming.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+    if (!binding || binding.tokenIssuedAt !== claims.iat || !(binding.expiresAt instanceof Date) || binding.expiresAt <= new Date() || !token || (binding.tokenHash && binding.tokenHash !== createHash("sha256").update(token).digest("base64url"))) return new Response("Forbidden", { status: 403 });
     const userIds = ObjectId.isValid(ownerId) && /^[a-f\d]{24}$/i.test(ownerId) ? [ownerId, new ObjectId(ownerId)] : [ownerId];
     const consent = await db.collection("oauthConsent").findOne({ userId: { $in: userIds }, clientId, scopes: "mcp:tools" });
     if (!consent || !await grokAuthorized(db, ownerId, client.generation)) return new Response("Authorization revoked", { status: 403 });
     if (!await withinLimit(ownerId, clientId, "request", 120)) return new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } });
-    return createMcpHandler(() => createServer(ownerId), { legacy: "reject", maxRequestBodySize: 65536 }).fetch(incoming);
+    return createMcpHandler(() => createServer(ownerId), { legacy: "stateless", maxRequestBodySize: 65536 }).fetch(incoming);
   }, { resource: `${base}/mcp/grok`, issuer: `${base}/api/grok-auth`, requiredScopes: ["mcp:tools"] });
   return handler(request);
 }

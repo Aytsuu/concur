@@ -68,6 +68,16 @@ test("OpenBot OAuth lifecycle keeps grants scoped to the approving user", { skip
     }
     const first = await authorizeGrant();
     assert.ok(first.access_token && first.refresh_token);
+    const firstClaims = JSON.parse(Buffer.from(first.access_token.split(".")[1], "base64url").toString("utf8"));
+    assert.equal(firstClaims.exp - firstClaims.iat, 3600, "access tokens retain their one-hour lifetime");
+    const firstHash = createHash("sha256").update(first.refresh_token).digest("base64url");
+    const initialBinding = await db.collection("openbot_refresh_bindings").findOne({ _id: firstHash });
+    const initialProviderToken = await db.collection("oauthRefreshToken").findOne({ token: firstHash, clientId });
+    assert.ok(initialBinding && initialProviderToken);
+    assert.equal(initialBinding.expiresAt, undefined);
+    assert.equal(initialProviderToken.expiresAt, undefined);
+    // A token that has not been used for years remains valid until revoked.
+    await db.collection("oauthRefreshToken").updateOne({ token: firstHash }, { $set: { createdAt: new Date("2020-01-01T00:00:00Z") } });
     const rpc = (accessToken) => request("/mcp/openbot", { method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: randomUUID(), method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test-openbot", version: "1" } } }) });
     const initialMcp = await rpc(first.access_token);
     assert.equal(initialMcp.status, 200, await initialMcp.clone().text());
@@ -79,6 +89,8 @@ test("OpenBot OAuth lifecycle keeps grants scoped to the approving user", { skip
     const registered = await call(first.access_token, "register_openbot_routine", registration);
     assert.match(await registered.text(), /routine registered/i);
     assert.match(await (await call(first.access_token, "register_openbot_routine", registration)).text(), /Unable to register/);
+    const originalConnection = await db.collection("openbot_connections").findOne({ _id: userId.toHexString() });
+    assert.ok(originalConnection);
     const messageId = new ObjectId(); const foreignId = new ObjectId();
     await db.collection("chat_messages").insertMany([
       { _id: messageId, ownerId: userId.toHexString(), role: "user", author: "You", text: "hello", createdAt: new Date() },
@@ -99,6 +111,12 @@ test("OpenBot OAuth lifecycle keeps grants scoped to the approving user", { skip
     assert.ok((await rpc(first.access_token)).status >= 400);
     assert.ok((await rpc(second.access_token)).status >= 400);
     const third = await authorizeGrant();
+    const reboundConnection = await db.collection("openbot_connections").findOne({ _id: userId.toHexString() });
+    const reboundGrant = await db.collection("openbot_oauth_grants").findOne({ _id: userId.toHexString() });
+    assert.equal(reboundConnection.encryptedUrl, originalConnection.encryptedUrl);
+    assert.equal(reboundConnection.encryptedSecret, originalConnection.encryptedSecret);
+    assert.equal(reboundConnection.authorizationGeneration, reboundGrant.generation);
+    assert.notEqual(reboundConnection.generation, originalConnection.generation, "reauthorization must invalidate queued deliveries from the old grant");
     const revoke = (revokeToken) => request("/api/openbot-auth/oauth2/revoke", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId, token: revokeToken }) });
     assert.equal((await revoke(third.refresh_token)).status, 200);
     assert.ok((await rpc(third.access_token)).status >= 400);

@@ -27,7 +27,7 @@ export async function PUT(request: Request) {
     if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some((key) => key !== "url" && key !== "key") || typeof (value as Record<string, unknown>).url !== "string" || typeof (value as Record<string, unknown>).key !== "string") return json({ error: "Invalid request" }, 400);
     try { await saveGrok(owner, (value as {url: string}).url, (value as {key: string}).key); }
     catch (error) { if (error instanceof Error && /Invalid (Grok routine|callback URL)/i.test(error.message)) return json({ error: "Enter a valid HTTPS routine URL and key" }, 400); throw error; }
-    return json({ configured: true, replyAuthorized: false });
+    return json(await grokState(owner));
   } catch (error) { return failure(error); }
 }
 

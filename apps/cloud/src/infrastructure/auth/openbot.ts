@@ -7,7 +7,7 @@ import { openBotAuthorized as authorized } from "@/infrastructure/delivery/openb
 
 export type OpenBotGrant = { _id: string; generation: string; active: boolean; revokedAt?: Date };
 export type OpenBotAccessBinding = { _id: string; tokenHash: string; ownerId: string; generation: string; expiresAt: Date };
-export type OpenBotRefreshBinding = { _id: string; ownerId: string; generation: string; used?: boolean; expiresAt: Date };
+export type OpenBotRefreshBinding = { _id: string; ownerId: string; generation: string; used?: boolean; expiresAt?: Date };
 
 export async function openBotAuthorized(ownerId: string, session?: ClientSession) {
   return authorized(getDatabase(), ownerId, session);

@@ -33,9 +33,9 @@ test("real OAuth authorization and MCP access", { skip: !configured.some(Boolean
   const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const jwk = { ...publicKey.export({ format: "jwk" }), alg: "RS256", use: "sig", kid: "integration-test" };
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const assertion = (key = privateKey, clockOffset = 0) => {
+  const assertion = (key = privateKey, clockOffset = 0, path = "/api/auth/oauth2/token") => {
     const issued = Math.floor(Date.now() / 1000) + clockOffset;
-    const payload = `${encode({ alg: "RS256", typ: "JWT", kid: jwk.kid })}.${encode({ iss: clientId, sub: clientId, aud: new URL("/api/auth/oauth2/token", base).href, iat: issued, nbf: issued, exp: issued + 120, jti: randomUUID() })}`;
+    const payload = `${encode({ alg: "RS256", typ: "JWT", kid: jwk.kid })}.${encode({ iss: clientId, sub: clientId, aud: new URL(path, base).href, iat: issued, nbf: issued, exp: issued + 120, jti: randomUUID() })}`;
     return `${payload}.${sign("RSA-SHA256", Buffer.from(payload), key).toString("base64url")}`;
   };
   const request = (path, options = {}) => fetch(new URL(path, base), { redirect: "manual", ...options });
@@ -45,7 +45,7 @@ test("real OAuth authorization and MCP access", { skip: !configured.some(Boolean
     await db.collection("session").insertOne({ _id: sessionId, userId, token, createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + 86400000) });
     await db.collection("oauthClient").insertOne({
       clientId, name: "Synthetic MCP client", redirectUris: [redirect], tokenEndpointAuthMethod: "private_key_jwt", jwks: JSON.stringify({ keys: [jwk] }),
-      grantTypes: ["authorization_code", "refresh_token"], responseTypes: ["code"], scopes: ["mcp:tools"],
+      grantTypes: ["authorization_code", "refresh_token"], responseTypes: ["code"], scopes: ["mcp:tools", "offline_access"],
       requirePKCE: true, disabled: false, createdAt: now, updatedAt: now,
     });
     await db.collection("oauthClientResource").insertOne({ clientId, resourceId: resource, createdAt: now });
@@ -58,7 +58,7 @@ test("real OAuth authorization and MCP access", { skip: !configured.some(Boolean
     const verifier = randomBytes(32).toString("base64url");
     const challenge = createHash("sha256").update(verifier).digest("base64url");
     const state = randomBytes(24).toString("base64url");
-    const params = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, scope: "mcp:tools", state, code_challenge: challenge, code_challenge_method: "S256", resource });
+    const params = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, scope: "mcp:tools offline_access", state, code_challenge: challenge, code_challenge_method: "S256", resource });
     await t.test("unauthenticated requests preserve the OAuth context and respect prompt=none", async () => {
       const response = await request(`/api/auth/oauth2/authorize?${params}`);
       assert.ok([200, 302, 303].includes(response.status), `Authorization failed: ${response.status}`);
@@ -129,8 +129,26 @@ test("real OAuth authorization and MCP access", { skip: !configured.some(Boolean
       body: new URLSearchParams({ ...exchangeParams, client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer", client_assertion: signedAssertion }),
     });
     assert.equal(exchange.status, 200, `A valid assertion two seconds ahead must be accepted: ${await exchange.clone().text()}`);
-    const accessToken = (await exchange.json()).access_token;
+    const initialTokens = await exchange.json();
+    const accessToken = initialTokens.access_token;
     assert.ok(accessToken);
+    assert.ok(initialTokens.refresh_token, "An offline grant must issue a refresh token");
+    const initialRefreshRecord = await db.collection("oauthRefreshToken").findOne({ token: createHash("sha256").update(initialTokens.refresh_token).digest("base64url") });
+    assert.equal(initialRefreshRecord?.expiresAt ?? null, null, "Refresh authorization must not expire during inactivity");
+    await t.test("Dot refresh requires the registered private key and rotates the token", async () => {
+      const body = { grant_type: "refresh_token", client_id: clientId, refresh_token: initialTokens.refresh_token, resource };
+      const unsigned = await request("/api/auth/oauth2/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+      assert.equal(unsigned.status, 401);
+      const invalid = await request("/api/auth/oauth2/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...body, client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer", client_assertion: assertion(wrongKey) }) });
+      assert.ok(invalid.status >= 400, "An invalid client assertion must not refresh the token");
+      const signedBody = new URLSearchParams({ ...body, client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer", client_assertion: assertion() });
+      signedBody.delete("client_id"); // The assertion itself can identify this confidential client.
+      const refreshed = await request("/api/auth/oauth2/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: signedBody });
+      assert.equal(refreshed.status, 200, await refreshed.clone().text());
+      const tokens = await refreshed.json();
+      assert.ok(tokens.access_token && tokens.refresh_token);
+      assert.notEqual(tokens.refresh_token, initialTokens.refresh_token);
+    });
     await t.test("Dot status distinguishes account approval from active message delivery", async () => {
       const status = async () => {
         const response = await request("/api/chat/connections", { headers: { authorization: `Bearer ${token}` } });
@@ -311,11 +329,71 @@ test("real OAuth authorization and MCP access", { skip: !configured.some(Boolean
       const newCode = await authorizeAgain();
       const newExchange = await redeem(newCode);
       assert.equal(newExchange.status, 200, `Reconnection failed: ${await newExchange.clone().text()}`);
-      const newAccessToken = (await newExchange.json()).access_token;
+      const newTokens = await newExchange.json();
+      const newAccessToken = newTokens.access_token;
       assert.ok(newAccessToken);
+      assert.ok(newTokens.refresh_token);
       assert.equal((await rpc("server/discover", {}, newAccessToken)).status, 200, "Newly authorized token must work");
       assert.equal((await rpc("server/discover")).status, 403, "Old token must remain revoked after reconnect");
       assert.ok((await redeem(staleCode)).status >= 400, "A stale authorization code must remain unusable after reconnection");
+      const refresh = async (refreshToken, key = privateKey) => request("/api/auth/oauth2/token", {
+        method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "refresh_token", client_id: clientId, refresh_token: refreshToken, resource, client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer", client_assertion: assertion(key) }),
+      });
+      const rotated = await refresh(newTokens.refresh_token);
+      assert.equal(rotated.status, 200, await rotated.clone().text());
+      const rotatedTokens = await rotated.json();
+      assert.ok(rotatedTokens.refresh_token && rotatedTokens.access_token);
+      assert.ok((await refresh(newTokens.refresh_token, wrongKey)).status >= 400);
+      assert.equal((await rpc("server/discover", {}, rotatedTokens.access_token)).status, 200, "An unauthenticated replay must not revoke access");
+      assert.ok((await refresh(newTokens.refresh_token)).status >= 400);
+      assert.equal((await rpc("server/discover", {}, newAccessToken)).status, 403, "A verified replay must revoke the earlier JWT");
+      assert.equal((await rpc("server/discover", {}, rotatedTokens.access_token)).status, 403, "A verified replay must revoke descendant JWTs");
+      assert.ok((await refresh(rotatedTokens.refresh_token)).status >= 400, "A verified replay must revoke descendant refresh tokens");
+
+      const concurrentExchange = await redeem(await authorizeAgain());
+      assert.equal(concurrentExchange.status, 200, await concurrentExchange.clone().text());
+      const concurrentTokens = await concurrentExchange.json();
+      const attempts = await Promise.all([refresh(concurrentTokens.refresh_token), refresh(concurrentTokens.refresh_token)]);
+      assert.equal(attempts.filter((response) => response.ok).length, 1, "A refresh token may rotate only once");
+      const winner = await attempts.find((response) => response.ok).json();
+      assert.equal((await rpc("server/discover", {}, concurrentTokens.access_token)).status, 403, "Concurrent replay revokes the original access token");
+      assert.equal((await rpc("server/discover", {}, winner.access_token)).status, 403, "Concurrent replay revokes the rotated access token");
+      assert.ok((await refresh(winner.refresh_token)).status >= 400, "Concurrent replay revokes the rotated refresh token");
+
+      const raceExchange = await redeem(await authorizeAgain());
+      assert.equal(raceExchange.status, 200, await raceExchange.clone().text());
+      const raceTokens = await raceExchange.json();
+      const [raceRefresh, raceDisconnect] = await Promise.all([
+        refresh(raceTokens.refresh_token),
+        request("/api/chat/connections", { method: "DELETE", headers: { authorization: `Bearer ${token}` } }),
+      ]);
+      assert.equal(raceDisconnect.status, 200);
+      const raceResult = raceRefresh.ok ? await raceRefresh.json() : null;
+      assert.equal((await rpc("server/discover", {}, raceTokens.access_token)).status, 403);
+      if (raceResult?.access_token) assert.equal((await rpc("server/discover", {}, raceResult.access_token)).status, 403, "Refresh racing disconnect must not restore access");
+      if (raceResult?.refresh_token) assert.ok((await refresh(raceResult.refresh_token)).status >= 400, "Refresh racing disconnect must not restore the grant");
+
+      const revoke = async (tokenValue, key = privateKey, includeClientId = true) => request("/api/auth/oauth2/revoke", {
+        method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: tokenValue, ...(includeClientId ? { client_id: clientId } : {}), client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer", client_assertion: assertion(key, 0, "/api/auth/oauth2/revoke") }),
+      });
+      const otherOwner = new ObjectId();
+      await db.collection("oauthConsent").insertOne({ userId: otherOwner, clientId, scopes: ["mcp:tools"], createdAt: now, updatedAt: now });
+      try {
+        for (const tokenType of ["refresh_token", "access_token"]) {
+          const exchangeResult = await redeem(await authorizeAgain());
+          assert.equal(exchangeResult.status, 200, await exchangeResult.clone().text());
+          const issued = await exchangeResult.json();
+          assert.ok((await revoke(issued[tokenType], wrongKey)).status >= 400);
+          assert.equal((await rpc("server/discover", {}, issued.access_token)).status, 200, "An invalid assertion must not revoke the grant");
+          const result = await revoke(issued[tokenType], privateKey, tokenType !== "access_token");
+          assert.equal(result.status, 200, await result.clone().text());
+          assert.equal((await rpc("server/discover", {}, issued.access_token)).status, 403, "Provider-side revocation must invalidate access");
+          assert.ok((await refresh(issued.refresh_token)).status >= 400, "Provider-side revocation must invalidate refresh");
+          assert.ok(await db.collection("oauthConsent").findOne({ userId: otherOwner, clientId }), "Revocation must preserve another user's grant");
+        }
+      } finally { await db.collection("oauthConsent").deleteMany({ userId: otherOwner, clientId }); }
     });
   } finally {
     await Promise.all([

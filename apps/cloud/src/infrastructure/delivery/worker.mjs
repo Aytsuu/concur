@@ -2,6 +2,7 @@ import { MongoClient } from "mongodb";
 import { setTimeout as delay } from "node:timers/promises";
 import { processOne } from "./delivery.mjs";
 import { encryptSecret } from "./webhook.mjs";
+import { migrateOpenBotRefreshGrants } from "../auth/openbot-refresh-migration.mjs";
 
 const uri = process.env.MONGODB_URI;
 const database = process.env.MONGODB_DATABASE;
@@ -17,6 +18,7 @@ process.on("SIGTERM", () => { running = false; });
 try {
   await client.connect();
   const db = client.db(database);
+  await migrateOpenBotRefreshGrants(db, client);
   await db.collection("chat_outbox").createIndex({ status: 1, nextAttemptAt: 1, createdAt: 1 });
   await db.collection("chat_outbox").createIndex({ status: 1, leaseUntil: 1 });
   while (running) {

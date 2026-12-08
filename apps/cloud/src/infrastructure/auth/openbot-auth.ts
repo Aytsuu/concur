@@ -24,7 +24,7 @@ function createOpenBotAuth() {
     plugins: [bearer(), jwt({ disableSettingJwtHeader: true, jwt: { issuer: `${url.origin}/api/openbot-auth` } }), mcp({
       loginPage: "/auth/openbot/login", consentPage: "/auth/openbot/consent", resource: `${url.origin}/mcp/openbot`,
       scopes: ["openid", "profile", "offline_access", "mcp:tools"], grantTypes: ["authorization_code", "refresh_token"],
-      accessTokenExpiresIn: 60 * 60, refreshTokenExpiresIn: 60 * 60 * 24 * 30,
+      accessTokenExpiresIn: 60 * 60, refreshTokenExpiresIn: null,
       refreshTokenReuseInterval: 0, advertisedMetadata: { token_endpoint_auth_methods_supported: ["none"] },
     }), cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28", isMetadataDocumentUrlAllowed: (id) => id === OPENBOT_CLIENT_ID })],
     rateLimit: { enabled: true, storage: "database" },

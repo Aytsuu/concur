@@ -39,15 +39,17 @@ test("Grok OAuth and MCP are bound to the approving Concur user", { skip: !confi
     }
     const saved = await request("/api/chat/grok", { method: "PUT", headers: desktopHeaders(0), body: JSON.stringify({ url: "https://example.com/routine", key: "synthetic-key" }) });
     assert.equal(saved.status, 200, `Grok setup failed: ${await saved.clone().text()}`);
-    const registration = await request("/api/chat/grok/oauth-client", { method: "POST", headers: desktopHeaders(0) });
+    const registration = await request("/api/chat/grok/oauth-client", { method: "POST", headers: desktopHeaders(0), body: JSON.stringify({ replace: false }) });
     assert.equal(registration.status, 200, `OAuth registration failed: ${await registration.clone().text()}`);
     const credentials = await registration.json();
     ({ clientId } = credentials);
     assert.ok(clientId && credentials.clientSecret);
     assert.equal(credentials.serverUrl, resource);
+    const duplicateRegistration = await request("/api/chat/grok/oauth-client", { method: "POST", headers: desktopHeaders(0), body: JSON.stringify({ replace: false }) });
+    assert.equal(duplicateRegistration.status, 409, "Reconnecting must not replace an existing connector");
 
     const verifier = randomBytes(32).toString("base64url");
-    const params = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, scope: "mcp:tools", state: randomUUID(), code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", resource });
+    const params = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, scope: "mcp:tools offline_access", state: randomUUID(), code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", resource });
     const authorize = async (index) => {
       const response = await request(`/api/grok-auth/oauth2/authorize?${params}`, { headers: { cookie: cookie(tokens[index]) } });
       const target = response.status === 200 ? (await response.json()).url : response.headers.get("location");
@@ -73,10 +75,12 @@ test("Grok OAuth and MCP are bound to the approving Concur user", { skip: !confi
       body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirect, code_verifier: verifier, resource }),
     });
     assert.equal(tokenResponse.status, 200, `Token exchange failed: ${await tokenResponse.clone().text()}`);
-    const accessToken = (await tokenResponse.json()).access_token;
+    const initialTokens = await tokenResponse.json();
+    const accessToken = initialTokens.access_token;
     assert.ok(accessToken);
-    const rpc = (method, methodParams = {}) => request("/mcp/grok", {
-      method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" },
+    assert.ok(initialTokens.refresh_token, "Grok must receive a refresh token when it requests offline access");
+    const rpc = (method, methodParams = {}, token = accessToken) => request("/mcp/grok", {
+      method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" },
       body: JSON.stringify({ jsonrpc: "2.0", id: randomUUID(), method, params: methodParams }),
     });
     await t.test("Grok uses standard Streamable HTTP and can reply only within its owner's conversation", async () => {
@@ -92,6 +96,34 @@ test("Grok OAuth and MCP are bound to the approving Concur user", { skip: !confi
       const savedReply = await db.collection("chat_messages").findOne({ ownerId: users[0].toHexString(), role: "assistant", replyToId: messageId });
       assert.equal(savedReply?.author, "Grok Bot");
     });
+    await t.test("Grok can refresh without replacing its connector or routine", async () => {
+      const refresh = (secretValue, token) => request("/api/grok-auth/oauth2/token", { method: "POST", headers: { authorization: `Basic ${Buffer.from(`${clientId}:${secretValue}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: token, resource }) });
+      const stored = await db.collection("oauthRefreshToken").findOne({ clientId });
+      assert.ok(stored && stored.expiresAt == null, "Persistent refresh grants must have no expiry timestamp");
+      await db.collection("oauthRefreshToken").updateOne({ _id: stored._id }, { $set: { createdAt: new Date(Date.now() - 400 * 86400000) } });
+      await db.collection("grok_mcp_bindings").updateOne({ _id: users[0].toHexString() }, { $set: { expiresAt: new Date(0) } });
+      const state = await request("/api/chat/grok", { headers: desktopHeaders(0) });
+      assert.equal((await state.json()).replyAuthorized, true, "Saved refresh grant must keep routine authorized when access token expires");
+      assert.ok((await refresh("incorrect-secret", initialTokens.refresh_token)).status >= 400);
+      const reducedScope = await request("/api/grok-auth/oauth2/token", { method: "POST", headers: { authorization: `Basic ${basic}`, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: initialTokens.refresh_token, resource, scope: "offline_access" }) });
+      assert.ok(reducedScope.status >= 400, "Refresh cannot retain a delivery grant without reply scope");
+      const response = await refresh(credentials.clientSecret, initialTokens.refresh_token);
+      assert.equal(response.status, 200, `Refresh failed: ${await response.clone().text()}`);
+      const rotated = await response.json();
+      assert.ok(rotated.access_token && rotated.refresh_token);
+      assert.notEqual(rotated.refresh_token, initialTokens.refresh_token);
+      const nextResponse = await refresh(credentials.clientSecret, rotated.refresh_token);
+      assert.equal(nextResponse.status, 200, `Second refresh failed: ${await nextResponse.clone().text()}`);
+      const next = await nextResponse.json();
+      assert.ok((await rpc("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "synthetic-grok", version: "1" } }, rotated.access_token)).status >= 400, "Only the currently bound access token remains valid even when issued in the same second");
+      const attempts = await Promise.all([refresh(credentials.clientSecret, next.refresh_token), refresh(credentials.clientSecret, next.refresh_token)]);
+      assert.ok(attempts.some((attempt) => attempt.status >= 400), "Concurrent use of one refresh token must reject a replay");
+      assert.ok((await refresh(credentials.clientSecret, next.refresh_token)).status >= 400, "Replay must revoke the token family");
+      assert.equal(await db.collection("grok_persistent_grants").countDocuments({ _id: users[0].toHexString() }), 0);
+      assert.equal(await db.collection("grok_mcp_bindings").countDocuments({ _id: users[0].toHexString() }), 0, "Replay must invalidate issued access tokens");
+      assert.equal(await db.collection("grok_connections").countDocuments({ _id: users[0].toHexString() }), 1, "Replay must retain the routine");
+      assert.equal(await db.collection("grok_oauth_clients").countDocuments({ _id: users[0].toHexString() }), 1, "Replay must retain the existing connector");
+    });
     await t.test("disconnect revokes the issued Grok access token", async () => {
       const response = await request("/api/chat/grok", { method: "DELETE", headers: desktopHeaders(0) });
       assert.equal(response.status, 200);
@@ -105,6 +137,10 @@ test("Grok OAuth and MCP are bound to the approving Concur user", { skip: !confi
       db.collection("session").deleteMany({ _id: { $in: sessions } }),
       db.collection("grok_connections").deleteMany({ _id: { $in: ids } }),
       db.collection("grok_mcp_bindings").deleteMany({ _id: { $in: ids } }),
+      db.collection("grok_persistent_grants").deleteMany({ _id: { $in: ids } }),
+      db.collection("grok_authorization_epochs").deleteMany({ _id: { $in: ids } }),
+      db.collection("grok_refresh_bindings").deleteMany({ ownerId: { $in: ids } }),
+      db.collection("oauthRefreshToken").deleteMany({ clientId }),
       db.collection("oauthClient").deleteMany({ clientId }),
       db.collection("oauthConsent").deleteMany({ clientId }),
       db.collection("oauthClientResource").deleteMany({ clientId }),

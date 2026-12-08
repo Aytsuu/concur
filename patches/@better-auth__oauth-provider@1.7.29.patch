@@ -1,0 +1,99 @@
+diff --git a/dist/authorize-BNRNu0Vn.mjs b/dist/authorize-BNRNu0Vn.mjs
+index b0e23ec1cc3cb616cf02067cb78b598a6f171a4a..cf5584be646458e64b7d557499a3a259d8d64c8d 100644
+--- a/dist/authorize-BNRNu0Vn.mjs
++++ b/dist/authorize-BNRNu0Vn.mjs
+@@ -1844,7 +1844,7 @@ async function revokeTokensIssuedForAuthorizationCode(ctx, authorizationCodeId)
+ }
+ async function createRefreshToken(ctx, opts, user, referenceId, authorizationCodeId, client, scopes, payload, originalRefresh, authTime, resources, confirmation, requestedUserInfoClaims) {
+ 	const iat = payload.iat ?? Math.floor(Date.now() / 1e3);
+-	const exp = payload?.exp ?? iat + (opts.refreshTokenExpiresIn ?? 2592e3);
++	const exp = payload?.exp !== void 0 ? payload.exp : opts.refreshTokenExpiresIn === null ? null : iat + (opts.refreshTokenExpiresIn ?? 2592e3);
+ 	const token = opts.generateRefreshToken ? await opts.generateRefreshToken() : generateRandomString(32, "A-Z", "a-z");
+ 	const sessionId = originalRefresh?.sessionId ?? payload?.sid;
+ 	const newRow = {
+@@ -1860,7 +1860,7 @@ async function createRefreshToken(ctx, opts, user, referenceId, authorizationCod
+ 		scopes,
+ 		resources,
+ 		createdAt: /* @__PURE__ */ new Date(iat * 1e3),
+-		expiresAt: /* @__PURE__ */ new Date(exp * 1e3)
++		...(exp === null ? {} : { expiresAt: /* @__PURE__ */ new Date(exp * 1e3) })
+ 	};
+ 	if (!originalRefresh?.id) return {
+ 		id: (await ctx.context.adapter.create({
+@@ -1907,13 +1907,13 @@ async function resolveResourceGrantIssuance(ctx, opts, params) {
+ 		requestedScopes: params.requestedScopes
+ 	});
+ 	const resourceExpiresAtSeconds = resourcePolicy.accessTokenTtl !== null ? params.iat + resourcePolicy.accessTokenTtl : params.scopeExpiresAtSeconds;
+-	const refreshTokenDefaultTtl = opts.refreshTokenExpiresIn ?? 2592e3;
+-	const refreshTokenTtl = resourcePolicy.refreshTokenTtl !== null ? Math.min(resourcePolicy.refreshTokenTtl, refreshTokenDefaultTtl) : refreshTokenDefaultTtl;
++	const refreshTokenDefaultTtl = opts.refreshTokenExpiresIn === null ? null : opts.refreshTokenExpiresIn ?? 2592e3;
++	const refreshTokenTtl = resourcePolicy.refreshTokenTtl !== null ? refreshTokenDefaultTtl === null ? resourcePolicy.refreshTokenTtl : Math.min(resourcePolicy.refreshTokenTtl, refreshTokenDefaultTtl) : refreshTokenDefaultTtl;
+ 	return {
+ 		audienceClaim: resourcePolicy.audienceClaim,
+ 		effectiveScopes: resourcePolicy.effectiveScopes,
+ 		accessTokenExpiresAtSeconds: Math.min(params.scopeExpiresAtSeconds, resourceExpiresAtSeconds),
+-		refreshTokenExpiresAtSeconds: params.iat + refreshTokenTtl,
++		refreshTokenExpiresAtSeconds: refreshTokenTtl === null ? null : params.iat + refreshTokenTtl,
+ 		refreshResources: params.refreshToken?.resources ?? params.originalResources ?? params.resources,
+ 		signingAlgorithm: resourcePolicy.signingAlgorithm,
+ 		signingKeyId: resourcePolicy.signingKeyId,
+@@ -2498,7 +2498,7 @@ async function handleRefreshTokenGrant(ctx, opts) {
+ 		error_description: "invalid refresh token",
+ 		error: "invalid_grant"
+ 	});
+-	if (refreshToken.expiresAt < /* @__PURE__ */ new Date()) throw new APIError("BAD_REQUEST", {
++	if ((!refreshToken.expiresAt && opts.refreshTokenExpiresIn !== null) || refreshToken.expiresAt && refreshToken.expiresAt < /* @__PURE__ */ new Date()) throw new APIError("BAD_REQUEST", {
+ 		error_description: "invalid refresh token",
+ 		error: "invalid_grant"
+ 	});
+@@ -2747,7 +2747,7 @@ async function validateRefreshToken(ctx, opts, token, clientId) {
+ 		error: "invalid_token"
+ 	});
+ 	if (!refreshToken.clientId || refreshToken.clientId !== clientId) return { active: false };
+-	if (!refreshToken.expiresAt || refreshToken.expiresAt < /* @__PURE__ */ new Date()) return { active: false };
++	if ((!refreshToken.expiresAt && opts.refreshTokenExpiresIn !== null) || refreshToken.expiresAt && refreshToken.expiresAt < /* @__PURE__ */ new Date()) return { active: false };
+ 	if (refreshToken.revoked) return { active: false };
+ 	const { sessionId, ended } = await resolveRefreshTokenSession(ctx, refreshToken);
+ 	if (ended) return { active: false };
+@@ -2759,7 +2759,7 @@ async function validateRefreshToken(ctx, opts, token, clientId) {
+ 		iss: ((opts.disableJwtPlugin ? void 0 : getJwtPlugin(ctx.context))?.options)?.jwt?.issuer ?? ctx.context.baseURL,
+ 		sub: user?.id,
+ 		sid: sessionId,
+-		exp: Math.floor(new Date(refreshToken.expiresAt).getTime() / 1e3),
++		...refreshToken.expiresAt ? { exp: Math.floor(new Date(refreshToken.expiresAt).getTime() / 1e3) } : {},
+ 		iat: Math.floor(new Date(refreshToken.createdAt).getTime() / 1e3),
+ 		scope: refreshToken.scopes?.join(" "),
+ 		token_type: confirmationTokenType(refreshToken.confirmation),
+@@ -4281,7 +4281,7 @@ const schema = {
+ 			type: "string[]",
+ 			required: false
+ 		},
+-		expiresAt: { type: "date" },
++		expiresAt: { type: "date", required: false },
+ 		createdAt: { type: "date" },
+ 		revoked: {
+ 			type: "date",
+diff --git a/dist/oauth-DVZXNLyX.d.mts b/dist/oauth-DVZXNLyX.d.mts
+index b4b734e7d602a2953216b9fef42b6b52a97feffa..808911779db5621b7bb1ee7c23017d7bb934f25b 100644
+--- a/dist/oauth-DVZXNLyX.d.mts
++++ b/dist/oauth-DVZXNLyX.d.mts
+@@ -346,6 +346,7 @@ declare const schema: {
+       };
+       expiresAt: {
+         type: "date";
++        required: false;
+       };
+       createdAt: {
+         type: "date";
+@@ -1367,9 +1368,10 @@ interface OAuthOptions<Scopes extends readonly Scope[] = InternallySupportedScop
+    * The amount of time in seconds that the refresh token is valid for.
+    * Typical industry standard is 30 days
+    *
++   * Set to null for a revocable refresh token with no expiration.
+    * @default 2592000 (30 days)
+    */
+-  refreshTokenExpiresIn?: number;
++  refreshTokenExpiresIn?: number | null;
+   /**
+    * Seconds that a rotated refresh token can be reused to receive the same
+    * token response for the same effective scopes, requested resources, and

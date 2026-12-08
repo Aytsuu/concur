@@ -66,6 +66,40 @@ test("Grok webhook settings are private, owner-scoped and revocable", { skip: !c
       assert.equal(await db.collection("grok_connections").countDocuments({ _id: users[1].toHexString() }), 0);
     });
 
+    await t.test("reports an existing connector without revealing its credentials", async () => {
+      const ownerId = users[0].toHexString();
+      const before = await (await request("/api/chat/grok", tokens[0])).json();
+      assert.equal(before.clientConfigured, false);
+      const connection = await db.collection("grok_connections").findOne({ _id: ownerId });
+      const clientId = `synthetic-${randomBytes(16).toString("hex")}`;
+      await db.collection("grok_oauth_clients").insertOne({ _id: ownerId, clientId, generation: connection.generation });
+      const response = await request("/api/chat/grok", tokens[0]);
+      const body = await response.text();
+      assert.equal(JSON.parse(body).clientConfigured, true);
+      assert.ok(!body.includes(clientId), "Connector credentials must not be exposed by the status endpoint");
+      const other = await (await request("/api/chat/grok", tokens[1])).json();
+      assert.equal(other.clientConfigured, false);
+    });
+
+    await t.test("updating the routine keeps the existing connector and authorization", async () => {
+      const ownerId = users[0].toHexString();
+      const original = await db.collection("grok_connections").findOne({ _id: ownerId });
+      const existingClient = await db.collection("grok_oauth_clients").findOne({ _id: ownerId });
+      await db.collection("grok_mcp_bindings").insertOne({ _id: ownerId, clientId: existingClient.clientId, generation: original.generation, tokenIssuedAt: 1, expiresAt: new Date(Date.now() + 86400000) });
+      await db.collection("grok_persistent_grants").insertOne({ _id: ownerId, clientId: existingClient.clientId, generation: original.generation, active: true });
+      await db.collection("grok_refresh_bindings").insertOne({ ownerId, clientId: existingClient.clientId, generation: original.generation });
+      assert.equal((await put(tokens[0], { url: callback, key: `${webhookKey}-updated` })).status, 200);
+      const updated = await db.collection("grok_connections").findOne({ _id: ownerId });
+      assert.notEqual(updated.generation, original.generation);
+      const client = await db.collection("grok_oauth_clients").findOne({ _id: ownerId });
+      assert.equal(client.clientId, existingClient.clientId);
+      assert.equal(client.generation, updated.generation);
+      for (const name of ["grok_mcp_bindings", "grok_persistent_grants"]) {
+        assert.equal((await db.collection(name).findOne({ _id: ownerId })).generation, updated.generation);
+      }
+      assert.equal((await db.collection("grok_refresh_bindings").findOne({ ownerId })).generation, updated.generation);
+    });
+
     await t.test("disconnect is owner-scoped and idempotent", async () => {
       const other = await request("/api/chat/grok", tokens[1], { method: "DELETE" });
       assert.ok(other.ok);
@@ -80,6 +114,10 @@ test("Grok webhook settings are private, owner-scoped and revocable", { skip: !c
       db.collection("user").deleteMany({ _id: { $in: users } }),
       db.collection("session").deleteMany({ _id: { $in: sessionIds } }),
       db.collection("grok_connections").deleteMany({ _id: { $in: ids } }),
+      db.collection("grok_oauth_clients").deleteMany({ _id: { $in: ids } }),
+      db.collection("grok_mcp_bindings").deleteMany({ _id: { $in: ids } }),
+      db.collection("grok_persistent_grants").deleteMany({ _id: { $in: ids } }),
+      db.collection("grok_refresh_bindings").deleteMany({ ownerId: { $in: ids } }),
       db.collection("chat_rate_limits").deleteMany({ key: { $regex: `^(${ids.join("|")}):` } }),
     ]);
     await client.close();

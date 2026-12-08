@@ -4,11 +4,13 @@ import { getOpenBotAuth } from "@/infrastructure/auth/openbot-auth";
 import { canExchangeCode, digestToken, forceConsent, OPENBOT_CLIENT_ID, validateTokenClaims } from "@/infrastructure/auth/openbot-policy.mjs";
 import { revokeOpenBotGrant, type OpenBotAccessBinding, type OpenBotGrant, type OpenBotRefreshBinding } from "@/infrastructure/auth/openbot";
 import { getDatabase, getMongoClient } from "@/infrastructure/database/mongodb";
+import { migrateOpenBotRefreshGrants } from "@/infrastructure/auth/openbot-refresh-migration.mjs";
 
 export const runtime = "nodejs";
 const invalid = () => Response.json({ error: "invalid_grant" }, { status: 400 });
 const callback = "http://127.0.0.1:28417/mcp-auth";
 let tokenIndexes: Promise<unknown> | undefined;
+let refreshMigration: Promise<void> | undefined;
 
 async function ensureTokenIndexes() {
   const db = getDatabase();
@@ -74,6 +76,8 @@ async function getCodeGrant(code: string) {
 
 async function getRefreshGrant(token: string) {
   const db = getDatabase();
+  refreshMigration ??= migrateOpenBotRefreshGrants(db, getMongoClient()).catch((error: unknown) => { refreshMigration = undefined; throw error; });
+  await refreshMigration;
   const binding = await db.collection<OpenBotRefreshBinding>("openbot_refresh_bindings").findOne({ _id: digestToken(token) });
   if (!binding) return null;
   const grant = await db.collection<OpenBotGrant>("openbot_oauth_grants").findOne({ _id: binding.ownerId, generation: binding.generation, active: true });
@@ -134,10 +138,22 @@ export async function POST(request: Request) {
     await ensureTokenIndexes();
     const grants = db.collection<OpenBotGrant>("openbot_oauth_grants");
     const match = { _id: binding.ownerId, generation: binding.generation, ...(binding.codeCreatedAt ? { $or: [{ revokedAt: { $exists: false } }, { revokedAt: { $lt: binding.codeCreatedAt } }] } : { active: true }) };
-    const activated = await grants.updateOne(match, { $set: { active: true } });
-    if (!activated.matchedCount) return invalid();
-    await db.collection<OpenBotAccessBinding>("openbot_access_bindings").insertOne({ _id: claims.jti, tokenHash: digestToken(result.access_token), ownerId: binding.ownerId, generation: binding.generation, expiresAt: new Date(claims.exp * 1000) });
-    if (typeof result.refresh_token === "string") await db.collection<OpenBotRefreshBinding>("openbot_refresh_bindings").insertOne({ _id: digestToken(result.refresh_token), ownerId: binding.ownerId, generation: binding.generation, expiresAt: new Date((claims.iat + 30 * 24 * 60 * 60) * 1000) });
+    const session = getMongoClient().startSession();
+    try {
+      await session.withTransaction(async () => {
+        const activated = await grants.updateOne(match, { $set: { active: true } }, { session });
+        if (!activated.matchedCount) throw new Error("Authorization revoked");
+        await db.collection<OpenBotAccessBinding>("openbot_access_bindings").insertOne({ _id: claims.jti, tokenHash: digestToken(result.access_token), ownerId: binding.ownerId, generation: binding.generation, expiresAt: new Date(claims.exp * 1000) }, { session });
+        if (typeof result.refresh_token === "string") await db.collection<OpenBotRefreshBinding>("openbot_refresh_bindings").insertOne({ _id: digestToken(result.refresh_token), ownerId: binding.ownerId, generation: binding.generation }, { session });
+        if (kind === "authorization_code") {
+          await db.collection<{ _id: string; authorizationGeneration: string; generation: string; updatedAt: Date }>("openbot_connections").updateOne(
+            { _id: binding.ownerId, authorizationGeneration: { $ne: binding.generation } },
+            { $set: { authorizationGeneration: binding.generation, generation: randomUUID(), updatedAt: new Date() } },
+            { session },
+          );
+        }
+      });
+    } finally { await session.endSession(); }
     // Retain the old binding: replay must reach the provider so it can revoke
     // the entire refresh-token family. Disconnect changes the generation.
     if (!await grants.findOne({ _id: binding.ownerId, generation: binding.generation, active: true })) return invalid();
