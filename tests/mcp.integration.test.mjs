@@ -320,6 +320,10 @@ test("real OAuth authorization and MCP access", { skip: !configured.some(Boolean
       const staleCode = await authorizeAgain();
       const disconnect = await request("/api/chat/connections", { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
       assert.equal(disconnect.status, 200, await disconnect.clone().text());
+      const disconnectResult = await disconnect.json();
+      assert.equal(disconnectResult.revoked, true);
+      assert.equal(disconnectResult.remoteCleanup, "unavailable");
+      assert.match(disconnectResult.instruction, /Dot/);
       const connections = await request("/api/chat/connections", { headers: { authorization: `Bearer ${token}` } });
       assert.equal((await connections.json()).connections.find((connection) => connection.id === "dot").status, "disconnected", "Revoked consent must not remain authorized");
       assert.equal((await rpc("server/discover")).status, 403, "Old MCP token must stop working after disconnect");

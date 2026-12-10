@@ -127,6 +127,10 @@ test("Grok OAuth and MCP are bound to the approving Concur user", { skip: !confi
     await t.test("disconnect revokes the issued Grok access token", async () => {
       const response = await request("/api/chat/grok", { method: "DELETE", headers: desktopHeaders(0) });
       assert.equal(response.status, 200);
+      const disconnectResult = await response.json();
+      assert.equal(disconnectResult.revoked, true);
+      assert.equal(disconnectResult.remoteCleanup, "unavailable");
+      assert.match(disconnectResult.instruction, /Grok Bot/);
       const after = await rpc("tools/list");
       assert.ok(after.status >= 400, "A revoked Grok token must not remain usable");
     });

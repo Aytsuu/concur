@@ -9,13 +9,16 @@ export async function POST(request: Request) {
     if (!await rateAllowed(owner, "write")) return json({ error: "Too many requests" }, 429);
     let replace = false;
     if (request.body) {
-      if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return json({ error: "Invalid content type" }, 415);
       const body = await readLimitedBody(request, 1024);
       if (body === null) return json({ error: "Request too large" }, 413);
-      let input: unknown;
-      try { input = JSON.parse(body); } catch { return json({ error: "Invalid request" }, 400); }
-      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some((key) => key !== "replace") || typeof (input as { replace?: unknown }).replace !== "boolean") return json({ error: "Invalid request" }, 400);
-      replace = (input as { replace: boolean }).replace;
+      const trimmed = body.trim();
+      if (trimmed) {
+        if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return json({ error: "Invalid content type" }, 415);
+        let input: unknown;
+        try { input = JSON.parse(trimmed); } catch { return json({ error: "Invalid request" }, 400); }
+        if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some((key) => key !== "replace") || typeof (input as { replace?: unknown }).replace !== "boolean") return json({ error: "Invalid request" }, 400);
+        replace = (input as { replace: boolean }).replace;
+      }
     }
     const origin = new URL(process.env.BETTER_AUTH_URL || "");
     if (process.env.MCP_AUTH_ENABLED !== "true" || (origin.protocol !== "https:" && !(process.env.NODE_ENV !== "production" && origin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(origin.hostname)))) return json({ error: "A public HTTPS cloud address is required" }, 503);

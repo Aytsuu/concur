@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Label } from "@concur/ui";
 import { useEffect, useState, type FormEvent } from "react";
-import { cloudRequest } from "./use-chat";
+import { cloudRequest, disconnectNotice } from "./use-chat";
 
 type GrokSetupProps = { onChanged: () => void; connected: boolean };
 
@@ -60,7 +60,7 @@ export function GrokSetup({ onChanged, connected }: GrokSetupProps) {
     setOauthClient(null);
     try {
       const credentials = await cloudRequest<{ clientId: string; clientSecret: string; serverUrl: string }>("/api/chat/grok/oauth-client", {
-        method: "POST", ...(replace ? { headers: { "content-type": "application/json" }, body: JSON.stringify({ replace: true }) } : {}),
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ replace }),
       });
       setMcpUrl(credentials.serverUrl);
       setOauthClient(credentials);
@@ -107,14 +107,14 @@ export function GrokSetup({ onChanged, connected }: GrokSetupProps) {
     setError("");
     setMessage("");
     try {
-      await cloudRequest<{ configured: boolean }>("/api/chat/grok", { method: "DELETE" });
+      const result = await cloudRequest<{ configured: boolean; remoteCleanup?: string; instruction?: string }>("/api/chat/grok", { method: "DELETE" });
       setConfigured(false);
       setClientConfigured(false);
       setReplyAuthorized(false);
       setUrl("");
       setKey("");
       setOauthClient(null);
-      setMessage("Grok disconnected from Concur.");
+      setMessage(disconnectNotice(result));
       onChanged();
     } catch { setError("Unable to disconnect Grok. Please try again."); }
     finally { setBusy(false); }

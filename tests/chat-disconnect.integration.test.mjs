@@ -46,7 +46,13 @@ test("disconnect revokes only the signed-in user's Dot access", { skip: !configu
     ]);
     const endpoint = new URL("/api/chat/connections", base);
     assert.equal((await fetch(endpoint, { method: "DELETE" })).status, 401);
-    assert.equal((await fetch(endpoint, { method: "DELETE", headers: { authorization: `Bearer ${token}` } })).status, 200);
+    const disconnected = await fetch(endpoint, { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
+    assert.equal(disconnected.status, 200);
+    const disconnectResult = await disconnected.json();
+    assert.equal(disconnectResult.success, true);
+    assert.equal(disconnectResult.revoked, true);
+    assert.equal(disconnectResult.remoteCleanup, "unavailable");
+    assert.match(disconnectResult.instruction, /stop or remove the Concur monitoring task/);
     assert.equal(await db.collection("event_subscriptions").countDocuments({ _id: ids[0] }), 0);
     assert.equal(await db.collection("event_subscriptions").countDocuments({ _id: { $in: ids.slice(1) } }), 2);
     assert.equal(await db.collection("oauthConsent").countDocuments({ userId: owner, clientId: dotClient }), 0);

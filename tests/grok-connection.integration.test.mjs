@@ -104,7 +104,12 @@ test("Grok webhook settings are private, owner-scoped and revocable", { skip: !c
       const other = await request("/api/chat/grok", tokens[1], { method: "DELETE" });
       assert.ok(other.ok);
       assert.ok(await db.collection("grok_connections").findOne({ _id: users[0].toHexString() }));
-      assert.ok((await request("/api/chat/grok", tokens[0], { method: "DELETE" })).ok);
+      const disconnected = await request("/api/chat/grok", tokens[0], { method: "DELETE" });
+      assert.ok(disconnected.ok);
+      const disconnectResult = await disconnected.json();
+      assert.equal(disconnectResult.revoked, true);
+      assert.equal(disconnectResult.remoteCleanup, "unavailable");
+      assert.match(disconnectResult.instruction, /Grok Bot/);
       assert.ok((await request("/api/chat/grok", tokens[0], { method: "DELETE" })).ok);
       assert.equal(await db.collection("grok_connections").countDocuments({ _id: users[0].toHexString() }), 0);
     });

@@ -1,6 +1,7 @@
 import { getDatabase, getMongoClient } from "@/infrastructure/database/mongodb";
 import { failure, json, ownerFor, rateAllowed } from "@/infrastructure/chat/http";
 import { createOpenBotSetup, openBotState } from "@/infrastructure/chat/openbot";
+import { finishDisconnect } from "@/infrastructure/chat/disconnect-cleanup.mjs";
 import { revokeOpenBotGrant } from "@/infrastructure/auth/openbot";
 
 export const runtime = "nodejs";
@@ -37,6 +38,6 @@ export async function DELETE(request: Request) {
         await revokeOpenBotGrant(owner, session);
       });
     } finally { await session.endSession(); }
-    return json({ configured: false });
+    return json({ configured: false, ...(await finishDisconnect({ provider: "openbot" })) });
   } catch (error) { return failure(error); }
 }

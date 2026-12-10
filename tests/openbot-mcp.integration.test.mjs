@@ -126,6 +126,10 @@ test("OpenBot OAuth lifecycle keeps grants scoped to the approving user", { skip
     const fifth = await authorizeGrant();
     const disconnect = await request("/api/chat/openbot", { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
     assert.equal(disconnect.status, 200, await disconnect.clone().text());
+    const disconnectResult = await disconnect.json();
+    assert.equal(disconnectResult.revoked, true);
+    assert.equal(disconnectResult.remoteCleanup, "unavailable");
+    assert.match(disconnectResult.instruction, /OpenBot/);
     assert.ok((await rpc(fifth.access_token)).status >= 400);
   } finally {
     const ownerId = userId.toHexString();

@@ -1,5 +1,6 @@
 import { Button, Textarea } from "@concur/ui";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { DotSetup } from "./dot-setup";
 import { GrokSetup } from "./grok-setup";
 import { OpenBotSetup } from "./openbot-setup";
 import { useChat, type ChatMessage } from "./use-chat";
@@ -68,9 +69,8 @@ export function ChatHome({ onLogOut, signingOut, error: authError }: ChatHomePro
             {connections.map((connection) => (
               <li key={connection.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span>{connection.name}</span>
-                <span className="text-xs text-muted-foreground">{connection.status === "connected" ? (connection.id === "open" ? "Configured" : connection.id === "grok" ? "Ready" : "Listening") : connection.status === "authorized" ? (connection.id === "grok" || connection.id === "open" ? "Setup needed" : "Approved") : connection.status === "pending" ? "Pending" : "Not connected"}</span>
-                {connection.id === "dot" && connection.status === "authorized" && <p className="w-full text-xs text-muted-foreground">Ask Dot to monitor new Concur messages and reply in Concur.</p>}
-                {connection.id === "dot" && (connection.status === "connected" || connection.status === "authorized") && <Button variant="outline" size="sm" onClick={() => void disconnectDot()} disabled={disconnecting} aria-label="Disconnect Dot">{disconnecting ? "Disconnecting..." : "Disconnect"}</Button>}
+                <span className="text-xs text-muted-foreground">{connection.status === "connected" ? (connection.id === "open" ? "Configured" : connection.id === "grok" ? "Ready" : "Registered") : connection.status === "authorized" ? (connection.id === "grok" || connection.id === "open" ? "Setup needed" : "Approved") : connection.status === "pending" ? "Pending" : "Not connected"}</span>
+                {connection.id === "dot" && <DotSetup status={connection.status} disconnecting={disconnecting} connectionMessage={connectionMessage} onDisconnect={() => void disconnectDot()} />}
                 {connection.id === "grok" && <GrokSetup onChanged={() => void refresh()} connected={connection.status === "connected"} />}
                 {connection.id === "open" && <OpenBotSetup onChanged={() => void refresh()} status={connection.status} />}
               </li>

@@ -22,6 +22,11 @@ export type Connection = {
 
 const fetchCloud = createTauriFetch({ stream: false });
 
+export function disconnectNotice(result: { remoteCleanup?: string; instruction?: string }) {
+  if (result.remoteCleanup === "succeeded") return "Access is revoked. Removal from the assistant succeeded.";
+  return result.instruction || "Access is revoked.";
+}
+
 export async function cloudRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const origin = await invoke<string>("get_cloud_origin");
   const response = await fetchCloud(`${origin}${path}`, init);
@@ -102,10 +107,10 @@ export function useChat() {
     setDisconnecting(true);
     setConnectionMessage("");
     try {
-      await cloudRequest<{ success: boolean }>("/api/chat/connections", { method: "DELETE" });
+      const result = await cloudRequest<{ success: boolean; remoteCleanup?: string; instruction?: string }>("/api/chat/connections", { method: "DELETE" });
       if (mounted.current) {
         setConnections((current) => current.map((connection) => connection.id === "dot" ? { ...connection, status: "disconnected" } : connection));
-        setConnectionMessage("Dot disconnected.");
+        setConnectionMessage(disconnectNotice(result));
         void refresh();
       }
     } catch {

@@ -1,6 +1,7 @@
 import { getDatabase, getMongoClient } from "@/infrastructure/database/mongodb";
 import { failure, json, ownerFor, rateAllowed, readLimitedBody } from "@/infrastructure/chat/http";
 import { grokState, saveGrok } from "@/infrastructure/chat/grok";
+import { finishDisconnect } from "@/infrastructure/chat/disconnect-cleanup.mjs";
 import { revokeGrokClient } from "@/infrastructure/auth/grok";
 
 export const runtime = "nodejs";
@@ -45,6 +46,6 @@ export async function DELETE(request: Request) {
         await revokeGrokClient(owner, session);
       });
     } finally { await session.endSession(); }
-    return json({ configured: false, replyAuthorized: false });
+    return json({ configured: false, replyAuthorized: false, ...(await finishDisconnect({ provider: "grok" })) });
   } catch (error) { return failure(error); }
 }

@@ -1,4 +1,5 @@
 import { listConnections } from "@/infrastructure/chat/chat";
+import { finishDisconnect } from "@/infrastructure/chat/disconnect-cleanup.mjs";
 import { failure, json, ownerFor, rateAllowed } from "@/infrastructure/chat/http";
 import { getDatabase, getMongoClient } from "@/infrastructure/database/mongodb";
 import { ObjectId } from "mongodb";
@@ -46,6 +47,6 @@ export async function DELETE(request: Request) {
         await subscriptions.deleteMany({ ownerId: owner, provider: "dot" }, { session });
       });
     } finally { await session.endSession(); }
-    return json({ success: true });
+    return json({ success: true, ...(await finishDisconnect({ provider: "dot" })) });
   } catch (error) { return failure(error); }
 }
