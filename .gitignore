@@ -195,6 +195,7 @@ vite.config.ts.timestamp-*
 .claude
 .gemini
 .cursor
+.opencode
 .mcp.json
 .playwright-mcp
 /AGENTS.md
